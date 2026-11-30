@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any, Iterable
 
 from .models import POI, UserProfile
@@ -47,22 +48,38 @@ def profile_text_from_user(profile: UserProfile) -> str:
     return _wrap_profile(value)
 
 
-def history_text_from_record(record: dict[str, Any], *, no_history: bool = False) -> str:
+def summarize_history(values: list[str]) -> str:
+    if not values:
+        return NO_HISTORY
+    values=values[-80:]
+    frequencies=", ".join(f"{category} ({count} visits)" for category,count in Counter(values).most_common(8))
+    return f"Past visits: {len(values)}. Recent place types (oldest to newest): " + " -> ".join(values[-6:]) + ". Frequent place types: " + frequencies + "."
+
+
+def history_text_from_record(record: dict[str, Any], *, no_history: bool = False, history_format: str = "sequence") -> str:
     if no_history:
         return NO_HISTORY
     categories = [_compact(x) for x in record.get("history_categories", []) if _compact(x)]
+    if history_format == "summary":
+        return summarize_history(categories)
+    if history_format != "sequence":
+        raise ValueError("history_format must be sequence or summary")
     if categories:
         return "Observed historical place types: " + " -> ".join(categories[-80:])
     return NO_HISTORY
 
 
-def history_text_from_user(profile: UserProfile) -> str:
+def history_text_from_user(profile: UserProfile, *, history_format: str = "sequence") -> str:
     if not profile.travel_history:
         return NO_HISTORY
     # Runtime history can be names or category-like descriptions. The shared wrapper
     # keeps the textual surface close to GenUP; history dropout during training makes
     # this field optional rather than a hard dependency.
     values = [_compact(x) for x in profile.travel_history if _compact(x)]
+    if history_format == "summary":
+        return summarize_history(values)
+    if history_format != "sequence":
+        raise ValueError("history_format must be sequence or summary")
     return "Observed historical places or place types: " + " -> ".join(values[-80:])
 
 
@@ -110,10 +127,11 @@ def build_record_prompt(
     no_history: bool = False,
     no_profile: bool = False,
     history_char_limit: int = 6000,
+    history_format: str = "sequence",
 ) -> str:
     return build_preference_prompt(
         profile_text_from_record(record, no_profile=no_profile),
-        history_text_from_record(record, no_history=no_history),
+        history_text_from_record(record, no_history=no_history, history_format=history_format),
         candidate_text_from_record(candidate),
         history_char_limit=history_char_limit,
     )
@@ -124,9 +142,10 @@ def build_runtime_prompts(
     candidates: Iterable[POI],
     *,
     history_char_limit: int = 6000,
+    history_format: str = "sequence",
 ) -> list[str]:
     profile_text = profile_text_from_user(profile)
-    history_text = history_text_from_user(profile)
+    history_text = history_text_from_user(profile,history_format=history_format)
     return [
         build_preference_prompt(
             profile_text,

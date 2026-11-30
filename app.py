@@ -15,6 +15,10 @@ _active_bundle = PROJECT_ROOT / "data" / "processed" / "production" / "current.j
 if not _active_bundle.is_file():
     os.environ["TRIPMIND_USE_PROCESSED"] = "false"
 
+from tripmind.runtime import ensure_runtime
+if __name__ == '__main__':
+    ensure_runtime()
+
 import gradio as gr
 from PIL import Image
 from tripmind.data import city_pois
@@ -165,6 +169,9 @@ def preference_label(item):
 
 
 def render_itinerary_html(itinerary):
+    if itinerary.planning_scope == "joint":
+        from tripmind.trip_report import joint_html
+        return joint_html(itinerary)
     """Render a personalized itinerary as image-rich HTML cards."""
 
     p = itinerary.profile
@@ -340,9 +347,9 @@ def render_itinerary_html(itinerary):
     return "".join(parts)
 
 def history_items(v):return [x.strip() for x in re.split(r"[\n,;，；]+",v or "") if x.strip()]
-def generate(country,city,start_date,days,budget,currency,age_group,travel_group,interests,pace,transport,travel_history,notes,exclude_poi_ids=None):
+def generate(country,city,start_date,days,budget,currency,age_group,travel_group,interests,pace,transport,travel_history,notes,origin_city="",party_size=1,rooms=1,intercity_mode="auto",return_trip=True,include_essentials=True,exclude_poi_ids=None):
     try:
-        p=UserProfile(country=(country or "China").strip(),city=city.strip() or "杭州",start_date=start_date.strip() or None,days=int(days),budget=float(budget),currency=currency,age_group=age_group,travel_group=travel_group,interests=interests or ["culture"],pace=pace,transport_preference=transport,travel_history=history_items(travel_history),special_preferences=[x.strip() for x in notes.split(",") if x.strip()])
+        p=UserProfile(country=(country or "China").strip(),city=city.strip() or "杭州",start_date=start_date.strip() or None,days=int(days),budget=float(budget),currency=currency,age_group=age_group,travel_group=travel_group,interests=interests or ["culture"],pace=pace,transport_preference=transport,travel_history=history_items(travel_history),special_preferences=[x.strip() for x in notes.split(",") if x.strip()],origin_city=origin_city.strip(),party_size=int(party_size),rooms=int(rooms),intercity_mode=intercity_mode,return_trip=return_trip,include_essentials=include_essentials)
         excluded = set(exclude_poi_ids or ())
         result = service.plan(p, exclude_poi_ids=excluded)
         candidates = city_pois(service.pois, result.profile.city, result.profile.country)
@@ -390,6 +397,9 @@ def generate(country,city,start_date,days,budget,currency,age_group,travel_group
         )
 
 def summarize_ai_itinerary(itinerary):
+    if itinerary.planning_scope == "joint":
+        from tripmind.trip_report import joint_markdown
+        return joint_markdown(itinerary)
     lines = [f"**排序器**：{itinerary.personalization_status}"]
     for day in itinerary.days:
         lines.extend(("", f"**第 {day.day} 天**"))
@@ -408,7 +418,7 @@ def summarize_ai_itinerary(itinerary):
 
 
 def ai_suggest(country, city, start_date, days, budget,
-               currency, age_group, travel_group, interests, pace, transport, travel_history, notes):
+               currency, age_group, travel_group, interests, pace, transport, travel_history, notes, origin_city="", party_size=1, rooms=1, intercity_mode="auto", return_trip=True, include_essentials=True):
     try:
         profile = UserProfile(
             country=(country or "China").strip(), city=city.strip() or "杭州",
@@ -416,6 +426,8 @@ def ai_suggest(country, city, start_date, days, budget,
             currency=currency, age_group=age_group, travel_group=travel_group,
             interests=interests or ["culture"], pace=pace, transport_preference=transport,
             travel_history=history_items(travel_history),
+            origin_city=origin_city.strip(), party_size=int(party_size), rooms=int(rooms),
+            intercity_mode=intercity_mode, return_trip=return_trip, include_essentials=include_essentials,
             special_preferences=[value.strip() for value in notes.split(",") if value.strip()],
         )
         itinerary = service.plan(profile)
@@ -428,8 +440,6 @@ with gr.Blocks(
     title="TripMind | AI Travel Planner",
     analytics_enabled=False,
     elem_id="tripmind-app",
-    theme=gr.themes.Base(),
-    css_paths=[PROJECT_ROOT / "styles" / "tripmind.css"],
 ) as demo:
 
     # =========================
@@ -611,6 +621,15 @@ create smarter itineraries, and enjoy every journey.
                     elem_classes=["tm-field"],
                 )
 
+                with gr.Accordion("食宿与跨城交通", open=True):
+                    include_essentials = gr.Checkbox(value=True, label="纳入餐饮、住宿和交通总预算")
+                    origin_city = gr.Textbox(value="上海", label="出发城市（留空表示已在目的地）")
+                    party_size = gr.Number(value=2, precision=0, minimum=1, maximum=20, label="出行人数（预算为全部人数合计）")
+                    rooms = gr.Number(value=1, precision=0, minimum=1, maximum=20, label="每晚房间数（请自行确认入住人数限制）")
+                    intercity_mode = gr.Dropdown([("自动", "auto"),("火车", "train"),("飞机", "flight")], value="train", label="跨城方式")
+                    return_trip = gr.Checkbox(value=True, label="安排返回出发城市的班次")
+                    gr.Markdown("酒店、餐饮和班次为静态快照；市内交通费为估算，不执行预订。")
+
                 # Main generation button
                 submit = gr.Button(
                     "✦ Generate my itinerary",
@@ -723,6 +742,12 @@ create smarter itineraries, and enjoy every journey.
         transport,
         travel_history,
         notes,
+        origin_city,
+        party_size,
+        rooms,
+        intercity_mode,
+        return_trip,
+        include_essentials,
     ]
 
     ai_button.click(
@@ -761,4 +786,4 @@ create smarter itineraries, and enjoy every journey.
 # 5. Launch the application
 # =========================
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(theme=gr.themes.Base(), css_paths=[PROJECT_ROOT / "styles" / "tripmind.css"])

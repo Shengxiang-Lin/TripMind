@@ -1,0 +1,283 @@
+{
+  "code_files": [
+    "data_prep_chinatravel.py",
+    "evaluation/config_smoke.py",
+    "evaluation/confirm_personalization.py",
+    "evaluation/data_pipeline.py",
+    "evaluation/evaluate_preference_model.py",
+    "evaluation/genup_preference.py",
+    "evaluation/genup_preference_fixture.py",
+    "evaluation/history_formats.py",
+    "evaluation/history_preference.py",
+    "evaluation/joint_planning.py",
+    "evaluation/joint_production.py",
+    "evaluation/joint_ui.py",
+    "evaluation/live_smoke.py",
+    "evaluation/personalization_comparison.py",
+    "evaluation/personalization_service.py",
+    "evaluation/personalization_v3.py",
+    "evaluation/personalization_v3_fixture.py",
+    "evaluation/preference_checkpoint.py",
+    "evaluation/preference_ranker_smoke.py",
+    "evaluation/preference_service_smoke.py",
+    "evaluation/production_data.py",
+    "evaluation/public_preferences.py",
+    "evaluation/ranking_dataset.py",
+    "evaluation/realtime_mock.py",
+    "evaluation/regression.py",
+    "evaluation/sft_eval.py",
+    "evaluation/smoke.py",
+    "evaluation/training_resume.py",
+    "inference.py",
+    "report.md",
+    "scripts/activate_preference_checkpoint.py",
+    "scripts/check_profile_sensitivity.py",
+    "scripts/optimize_personalization.py",
+    "scripts/prepare_sample_data.py",
+    "scripts/run_personalization_experiment.py",
+    "scripts/run_small_workflow.py",
+    "scripts/setup_gpu_runtime.sh",
+    "scripts/split_sft_data.py",
+    "scripts/start_app.sh",
+    "scripts/verify_user_split.py",
+    "train_v2.yaml",
+    "training/OPTIMIZATION_V3.md",
+    "training/PERSONALIZATION_RESULTS.md",
+    "training/build_genup_preference_dataset.py",
+    "training/build_public_preference_dataset.py",
+    "training/build_ranking_dataset.py",
+    "training/generate_sft_seed.py",
+    "training/prepare_personalization_confirmation.py",
+    "training/prepare_personalization_experiment.py",
+    "training/prepare_personalization_v3.py",
+    "training/train_history_residual.py",
+    "training/train_preference_model.py",
+    "tripmind/history_preference.py",
+    "tripmind/integrations/amap_mcp.py",
+    "tripmind/processing/preferences.py"
+  ],
+  "retained_python_files": 59,
+  "dependency_violations": [],
+  "archived_code": [
+    {
+      "path": "data_prep_chinatravel.py",
+      "sha256": "5e9872e0b36aa030648e8d511246c963d78faf71dbbc3eeaf040e3cdf9fbd444"
+    },
+    {
+      "path": "evaluation/config_smoke.py",
+      "sha256": "1fc1823e9275f763ead2573e016713386df284e96e69f6131ca26a8b7a9fca15"
+    },
+    {
+      "path": "evaluation/confirm_personalization.py",
+      "sha256": "e769d8a0a5f73d70f9d475740048fe883eeaa334d7c84a54c530ab56d1f61099"
+    },
+    {
+      "path": "evaluation/data_pipeline.py",
+      "sha256": "64a664575e4be6e978530027b75881d3d9d9cecc6a0ce7bf7c25f466fe7266b2"
+    },
+    {
+      "path": "evaluation/evaluate_preference_model.py",
+      "sha256": "0d5f397b4515e7a19ad65f982b4e85bbfc1e1317bcef9322d16b04557d7eb26b"
+    },
+    {
+      "path": "evaluation/genup_preference.py",
+      "sha256": "f534765babef2952a35c1613c1fb2b558a00e2f7bed45d4cb7968b403f120efb"
+    },
+    {
+      "path": "evaluation/genup_preference_fixture.py",
+      "sha256": "7b4be217c07497e2b4de7bcb9446938714005e24810efa228d5b6879745da00f"
+    },
+    {
+      "path": "evaluation/history_formats.py",
+      "sha256": "1a4c54803fd1695aa99758edd84f20ef8822096e91e506579f51d32b3e6e78b5"
+    },
+    {
+      "path": "evaluation/history_preference.py",
+      "sha256": "52893c4d4ab5b840c8dbdef838c546e3753946e75822cf856e87ce14dbf2bcb7"
+    },
+    {
+      "path": "evaluation/joint_planning.py",
+      "sha256": "0206b54b702e5451a599335904a7ee2551001b684ad25f7c0020fe119f98b176"
+    },
+    {
+      "path": "evaluation/joint_production.py",
+      "sha256": "258189d22a9b20f6661cec3b96ae5b107580774d6cafa8fbc2a6f31d62b99f55"
+    },
+    {
+      "path": "evaluation/joint_ui.py",
+      "sha256": "0a0d9de56d535e4084dc188ea7d2ee33d2c4602b84f44100f78619ac784e631f"
+    },
+    {
+      "path": "evaluation/live_smoke.py",
+      "sha256": "68406ceeb5103a1db4f9c9eca59a6b138cda37d100144be24a555d777b58a25d"
+    },
+    {
+      "path": "evaluation/personalization_comparison.py",
+      "sha256": "3d23ee276097c00e5cd127b20b4e37d30ba43c51dfc28ed32ef132e45e8ed563"
+    },
+    {
+      "path": "evaluation/personalization_service.py",
+      "sha256": "db34f64b2fb4ac4fab121c7234004d236d2011c28bc96928ed8dbea2204e1015"
+    },
+    {
+      "path": "evaluation/personalization_v3.py",
+      "sha256": "846109c8022f518ec1737ea786a290d05812c8ca7464371222b89991549a0d72"
+    },
+    {
+      "path": "evaluation/personalization_v3_fixture.py",
+      "sha256": "6166c9c25457e2387e0cc4f54db75e3d22326f0e8604e156fb0b364892fb2622"
+    },
+    {
+      "path": "evaluation/preference_checkpoint.py",
+      "sha256": "a94df5d8d161bb4745d37398ccef65f0968c45db1692565718ab0dfe558631a9"
+    },
+    {
+      "path": "evaluation/preference_ranker_smoke.py",
+      "sha256": "9478afc5237cb301a34e77d6741a92313ddb7c4df5f4980ef62d9beeae7feed6"
+    },
+    {
+      "path": "evaluation/preference_service_smoke.py",
+      "sha256": "d44a422ebb9355857c0b6e02848ab175d8902feba0b63f62437e5a8f2ffcbd8d"
+    },
+    {
+      "path": "evaluation/production_data.py",
+      "sha256": "0edafa58f5666f0172cff9176f9344fe304eb0c62cdb7461e606ee21aa2475bb"
+    },
+    {
+      "path": "evaluation/public_preferences.py",
+      "sha256": "62215dda41d33588157c509f34e0257115761762075cc89a6b5e6ce49731a4df"
+    },
+    {
+      "path": "evaluation/ranking_dataset.py",
+      "sha256": "4262d5123467ee7748690b79880c313ab1310cdfb322b38d27b3316d4c39da66"
+    },
+    {
+      "path": "evaluation/realtime_mock.py",
+      "sha256": "b19e03b7bd7e06a08e63fda3e96918e1a672293d01f72e70c82a1f3bba75b897"
+    },
+    {
+      "path": "evaluation/regression.py",
+      "sha256": "8a745b472cbd6f8553e74726d52b61be454bf5838321277fdc5715a3a3ebfc2b"
+    },
+    {
+      "path": "evaluation/sft_eval.py",
+      "sha256": "fcf0bde3a232944083a4bd269c26fec992661375690254e0e7b32c3e05beccea"
+    },
+    {
+      "path": "evaluation/smoke.py",
+      "sha256": "92d6a39caaf888daabae8173194aff13cfd94ceae3c2200975e0e420420931cb"
+    },
+    {
+      "path": "evaluation/training_resume.py",
+      "sha256": "e473702eef7874152ead00f6e1d4c9c9d0630fb9937fbca6a656e10940a27886"
+    },
+    {
+      "path": "inference.py",
+      "sha256": "4e46bf3bc1952e754c00c8841231ee1a09ddb064a4b9d9f24982291612b84c01"
+    },
+    {
+      "path": "report.md",
+      "sha256": "a5e53f63668733225f98852868eee78207c5c5e4a9eef1924f1a73eefb92555e"
+    },
+    {
+      "path": "scripts/activate_preference_checkpoint.py",
+      "sha256": "845984f790d7a3f5c35f607c20ee56d2637c8cbcd23aa363b9eff78f1a3da51b"
+    },
+    {
+      "path": "scripts/check_profile_sensitivity.py",
+      "sha256": "2298d51282cdd4fe5603a77c58ca34581d67e6f28db52d8c1e0b11f50c5d9e1c"
+    },
+    {
+      "path": "scripts/optimize_personalization.py",
+      "sha256": "f9e7e6ff22c25c33973fbbcce12065b99911ffcd3ba5732a0908b9ff75568f4d"
+    },
+    {
+      "path": "scripts/prepare_sample_data.py",
+      "sha256": "e1a04cfe658aea86d809c89b3c81d491535475514014b170cf3071aa83094de6"
+    },
+    {
+      "path": "scripts/run_personalization_experiment.py",
+      "sha256": "2f01f5ea89238ceba716fdb55660e140a1f471fe14e0cbf84514e0d6f5287012"
+    },
+    {
+      "path": "scripts/run_small_workflow.py",
+      "sha256": "a5585c604d2f187eb22593eb42aec70c2000ff07138da28032cc36c5f3ef00f2"
+    },
+    {
+      "path": "scripts/setup_gpu_runtime.sh",
+      "sha256": "580c97559ddf4f4aaf7aa5586211c663060497d6eb4657174110254e5ccf99ff"
+    },
+    {
+      "path": "scripts/split_sft_data.py",
+      "sha256": "592ca25da7ec56e77b2a31c97374e26357c2b78f68074fb49475ded7601d9102"
+    },
+    {
+      "path": "scripts/start_app.sh",
+      "sha256": "b97f61d20d96a0863a0e3b3e1c8f5453fd4ae973de9316f70b4a65d94b014c25"
+    },
+    {
+      "path": "scripts/verify_user_split.py",
+      "sha256": "b69426736a0c238adf44e80e7bd44cd0741723bf881167a3cab109379b0f5001"
+    },
+    {
+      "path": "train_v2.yaml",
+      "sha256": "1d360ebad68c01ea82c9c5c50386a6110daa12c29c6ba4ec93d2676666492f00"
+    },
+    {
+      "path": "training/OPTIMIZATION_V3.md",
+      "sha256": "e393e8c2c67ccbb20874dca2cffa455a42f677e36b4dacc3c314bf698f65fc49"
+    },
+    {
+      "path": "training/PERSONALIZATION_RESULTS.md",
+      "sha256": "1cabe365996ab4a17168d5b7fdd07a0096a9405d9511bee6e66ff077a334324d"
+    },
+    {
+      "path": "training/build_genup_preference_dataset.py",
+      "sha256": "84cd7a97cd0e62fb8e1f027173fc5988f09c6cf42b9bdcce150b0caf9941bc52"
+    },
+    {
+      "path": "training/build_public_preference_dataset.py",
+      "sha256": "6f5ff20981caa1b24ffcecd03a692bf22ed0c94aa2ca207e9aa524d51c9a4746"
+    },
+    {
+      "path": "training/build_ranking_dataset.py",
+      "sha256": "593d83bb7dcecfdf80e14b64e4876f78579012809f83d7cc29391ea9a4b3d48a"
+    },
+    {
+      "path": "training/generate_sft_seed.py",
+      "sha256": "8231f25b965c4d54ccd1fa626dfe65f6cf9b1e5a37685a24d9332566d5ac500a"
+    },
+    {
+      "path": "training/prepare_personalization_confirmation.py",
+      "sha256": "3784783c479bdd64d8cef81c2315e830e0d3b7eaeb1c2616b887547780ea0f12"
+    },
+    {
+      "path": "training/prepare_personalization_experiment.py",
+      "sha256": "9d1dec3bdfff64be99fb2c08629983290b1e96ce69356e5ea9ee8a4049b453ef"
+    },
+    {
+      "path": "training/prepare_personalization_v3.py",
+      "sha256": "9e02b7f56ed1dffe513de24126eba87240b70f4e01293b091c879122a8744d0a"
+    },
+    {
+      "path": "training/train_history_residual.py",
+      "sha256": "7aa4c80a16a59df1f5997e024e8169132eeb6b636dbea725078ad7e5d487c10c"
+    },
+    {
+      "path": "training/train_preference_model.py",
+      "sha256": "e6d90e1fe1956ebbb920ca78da3d4a7671fe11179c2e01d7b1813dfddc6e5920"
+    },
+    {
+      "path": "tripmind/history_preference.py",
+      "sha256": "700ef53661c63f3662e0a7066ee5c57256449d0f4b0e9e4435d5e6f4ee14e6dc"
+    },
+    {
+      "path": "tripmind/integrations/amap_mcp.py",
+      "sha256": "4ca40242b07036387554d22b1681f9684a718f71d9ea76a8c6fc71cdf58e5618"
+    },
+    {
+      "path": "tripmind/processing/preferences.py",
+      "sha256": "b5f23094922b0b09298768972e96b1cefa698d82b46a92c638aff512a19e27b0"
+    }
+  ]
+}

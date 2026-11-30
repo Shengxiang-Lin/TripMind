@@ -1,0 +1,466 @@
+{
+  "passed": true,
+  "selection": {
+    "candidates": [
+      {
+        "label": "v2",
+        "checkpoint": "/home/lsx/code/TripMind/checkpoints/tripmind-preference-personalized-v2",
+        "model_sha256": "a7318ab1a0b15fb51d7f8686727e3a05fa496f542dd53b5ac28c714e8e7986a3",
+        "metrics": {
+          "full": {
+            "contexts": 900,
+            "users": 632,
+            "pairwise_accuracy": 0.8556384818884819,
+            "hit_at_1": 0.6842509738938309,
+            "ndcg": 0.8566929184256847,
+            "per_source": {
+              "Gowalla-CA-POI": {
+                "users": 300,
+                "pairwise_accuracy": 0.8191666666666667,
+                "hit_at_1": 0.64,
+                "ndcg": 0.8311912696202495
+              },
+              "FourSquare-NYC-POI": {
+                "users": 98,
+                "pairwise_accuracy": 0.876488095238095,
+                "hit_at_1": 0.7215136054421768,
+                "ndcg": 0.8745008360999469
+              },
+              "FourSquare-TKY-POI": {
+                "users": 234,
+                "pairwise_accuracy": 0.8712606837606838,
+                "hit_at_1": 0.6912393162393162,
+                "ndcg": 0.8643866495568581
+              }
+            }
+          },
+          "no_history": {
+            "contexts": 900,
+            "users": 632,
+            "pairwise_accuracy": 0.8332583289726146,
+            "hit_at_1": 0.648499185999186,
+            "ndcg": 0.8376915163527276,
+            "per_source": {
+              "Gowalla-CA-POI": {
+                "users": 300,
+                "pairwise_accuracy": 0.8075,
+                "hit_at_1": 0.6166666666666667,
+                "ndcg": 0.8189438962686989
+              },
+              "FourSquare-NYC-POI": {
+                "users": 98,
+                "pairwise_accuracy": 0.8397108843537413,
+                "hit_at_1": 0.6696428571428573,
+                "ndcg": 0.8457976057119444
+              },
+              "FourSquare-TKY-POI": {
+                "users": 234,
+                "pairwise_accuracy": 0.8525641025641025,
+                "hit_at_1": 0.6591880341880342,
+                "ndcg": 0.8483330470775395
+              }
+            }
+          }
+        }
+      },
+      {
+        "label": "sequence",
+        "checkpoint": "/home/lsx/code/TripMind/checkpoints/tripmind-v3-sequence/best",
+        "model_sha256": "af254890bf6786f24af8f9346741bf33b0ce04d6fad5d656d22229d01fae4e60",
+        "metrics": {
+          "full": {
+            "contexts": 900,
+            "users": 632,
+            "pairwise_accuracy": 0.8609266527123669,
+            "hit_at_1": 0.6951955055526483,
+            "ndcg": 0.8619739699987644,
+            "per_source": {
+              "Gowalla-CA-POI": {
+                "users": 300,
+                "pairwise_accuracy": 0.83,
+                "hit_at_1": 0.6433333333333333,
+                "ndcg": 0.8351801553449123
+              },
+              "FourSquare-NYC-POI": {
+                "users": 98,
+                "pairwise_accuracy": 0.8745748299319728,
+                "hit_at_1": 0.7189625850340136,
+                "ndcg": 0.8738144139688926
+              },
+              "FourSquare-TKY-POI": {
+                "users": 234,
+                "pairwise_accuracy": 0.8782051282051282,
+                "hit_at_1": 0.7232905982905983,
+                "ndcg": 0.8769273406824885
+              }
+            }
+          },
+          "no_history": {
+            "contexts": 900,
+            "users": 632,
+            "pairwise_accuracy": 0.8391937031222746,
+            "hit_at_1": 0.6591846909704051,
+            "ndcg": 0.8436275983215823,
+            "per_source": {
+              "Gowalla-CA-POI": {
+                "users": 300,
+                "pairwise_accuracy": 0.81,
+                "hit_at_1": 0.61,
+                "ndcg": 0.8191966546648558
+              },
+              "FourSquare-NYC-POI": {
+                "users": 98,
+                "pairwise_accuracy": 0.8550170068027213,
+                "hit_at_1": 0.7019557823129249,
+                "ndcg": 0.8618718803598887
+              },
+              "FourSquare-TKY-POI": {
+                "users": 234,
+                "pairwise_accuracy": 0.8525641025641025,
+                "hit_at_1": 0.6655982905982906,
+                "ndcg": 0.8498142599400024
+              }
+            }
+          }
+        }
+      },
+      {
+        "label": "summary",
+        "checkpoint": "/home/lsx/code/TripMind/checkpoints/tripmind-v3-summary/best",
+        "model_sha256": "920c70627524be5b9965802f1ee2f85538ca725938bcf58f3a58ecb190071285",
+        "metrics": {
+          "full": {
+            "contexts": 900,
+            "users": 632,
+            "pairwise_accuracy": 0.8557748270248271,
+            "hit_at_1": 0.6928660096517238,
+            "ndcg": 0.8589725088790012,
+            "per_source": {
+              "Gowalla-CA-POI": {
+                "users": 300,
+                "pairwise_accuracy": 0.8258333333333333,
+                "hit_at_1": 0.63,
+                "ndcg": 0.8294827903327902
+              },
+              "FourSquare-NYC-POI": {
+                "users": 98,
+                "pairwise_accuracy": 0.867559523809524,
+                "hit_at_1": 0.7317176870748298,
+                "ndcg": 0.8743810257271064
+              },
+              "FourSquare-TKY-POI": {
+                "users": 234,
+                "pairwise_accuracy": 0.8739316239316239,
+                "hit_at_1": 0.7168803418803419,
+                "ndcg": 0.8730537105771071
+              }
+            }
+          },
+          "no_history": {
+            "contexts": 900,
+            "users": 632,
+            "pairwise_accuracy": 0.8374350979708124,
+            "hit_at_1": 0.6619357230071515,
+            "ndcg": 0.8435707193864773,
+            "per_source": {
+              "Gowalla-CA-POI": {
+                "users": 300,
+                "pairwise_accuracy": 0.8091666666666667,
+                "hit_at_1": 0.6233333333333333,
+                "ndcg": 0.8212343666376378
+              },
+              "FourSquare-NYC-POI": {
+                "users": 98,
+                "pairwise_accuracy": 0.8463010204081635,
+                "hit_at_1": 0.6926020408163263,
+                "ndcg": 0.8565393591402511
+              },
+              "FourSquare-TKY-POI": {
+                "users": 234,
+                "pairwise_accuracy": 0.8568376068376068,
+                "hit_at_1": 0.6698717948717948,
+                "ndcg": 0.8529384323815429
+              }
+            }
+          }
+        }
+      }
+    ],
+    "selected": {
+      "label": "sequence",
+      "checkpoint": "/home/lsx/code/TripMind/checkpoints/tripmind-v3-sequence/best",
+      "model_sha256": "af254890bf6786f24af8f9346741bf33b0ce04d6fad5d656d22229d01fae4e60",
+      "metrics": {
+        "full": {
+          "contexts": 900,
+          "users": 632,
+          "pairwise_accuracy": 0.8609266527123669,
+          "hit_at_1": 0.6951955055526483,
+          "ndcg": 0.8619739699987644,
+          "per_source": {
+            "Gowalla-CA-POI": {
+              "users": 300,
+              "pairwise_accuracy": 0.83,
+              "hit_at_1": 0.6433333333333333,
+              "ndcg": 0.8351801553449123
+            },
+            "FourSquare-NYC-POI": {
+              "users": 98,
+              "pairwise_accuracy": 0.8745748299319728,
+              "hit_at_1": 0.7189625850340136,
+              "ndcg": 0.8738144139688926
+            },
+            "FourSquare-TKY-POI": {
+              "users": 234,
+              "pairwise_accuracy": 0.8782051282051282,
+              "hit_at_1": 0.7232905982905983,
+              "ndcg": 0.8769273406824885
+            }
+          }
+        },
+        "no_history": {
+          "contexts": 900,
+          "users": 632,
+          "pairwise_accuracy": 0.8391937031222746,
+          "hit_at_1": 0.6591846909704051,
+          "ndcg": 0.8436275983215823,
+          "per_source": {
+            "Gowalla-CA-POI": {
+              "users": 300,
+              "pairwise_accuracy": 0.81,
+              "hit_at_1": 0.61,
+              "ndcg": 0.8191966546648558
+            },
+            "FourSquare-NYC-POI": {
+              "users": 98,
+              "pairwise_accuracy": 0.8550170068027213,
+              "hit_at_1": 0.7019557823129249,
+              "ndcg": 0.8618718803598887
+            },
+            "FourSquare-TKY-POI": {
+              "users": 234,
+              "pairwise_accuracy": 0.8525641025641025,
+              "hit_at_1": 0.6655982905982906,
+              "ndcg": 0.8498142599400024
+            }
+          }
+        }
+      }
+    },
+    "manifest_sha256": "4877ea516ba6dba35732c3a668383928955da45fd921964db0765f90a48a217c",
+    "primary_metric": "equal-source user-macro nDCG",
+    "primary_contrast": "selected v3 minus v2",
+    "activation_rule": "positive 95% paired-user nDCG lower bound and at least .005 point improvement",
+    "test_used_for_selection": false
+  },
+  "metrics": {
+    "v3_full": {
+      "contexts": 2103,
+      "users": 400,
+      "pairwise_accuracy": 0.855737847222222,
+      "hit_at_1": 0.6874652777777776,
+      "ndcg": 0.8576392743163103,
+      "per_source": {
+        "Gowalla-CA-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.8227343750000001,
+          "hit_at_1": 0.6418749999999998,
+          "ndcg": 0.8322243013848081
+        },
+        "FourSquare-NYC-POI": {
+          "users": 80,
+          "pairwise_accuracy": 0.8641406249999998,
+          "hit_at_1": 0.7168749999999999,
+          "ndcg": 0.8696153194970414
+        },
+        "FourSquare-TKY-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.8803385416666663,
+          "hit_at_1": 0.7036458333333331,
+          "ndcg": 0.8710782020670811
+        }
+      }
+    },
+    "v3_no_history": {
+      "contexts": 2103,
+      "users": 400,
+      "pairwise_accuracy": 0.8311892361111113,
+      "hit_at_1": 0.6448032407407406,
+      "ndcg": 0.8364466376737175,
+      "per_source": {
+        "Gowalla-CA-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.7969791666666669,
+          "hit_at_1": 0.6144791666666665,
+          "ndcg": 0.8154379922217052
+        },
+        "FourSquare-NYC-POI": {
+          "users": 80,
+          "pairwise_accuracy": 0.8372135416666671,
+          "hit_at_1": 0.6607291666666667,
+          "ndcg": 0.8433260086737399
+        },
+        "FourSquare-TKY-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.8593749999999998,
+          "hit_at_1": 0.6592013888888888,
+          "ndcg": 0.8505759121257077
+        }
+      }
+    },
+    "v3_shuffled_history": {
+      "contexts": 2103,
+      "users": 400,
+      "pairwise_accuracy": 0.8218836805555556,
+      "hit_at_1": 0.6029282407407407,
+      "ndcg": 0.8205780157365791,
+      "per_source": {
+        "Gowalla-CA-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.7914322916666667,
+          "hit_at_1": 0.5778125000000001,
+          "ndcg": 0.802106717384075
+        },
+        "FourSquare-NYC-POI": {
+          "users": 80,
+          "pairwise_accuracy": 0.8235677083333333,
+          "hit_at_1": 0.5915624999999999,
+          "ndcg": 0.8181863657992885
+        },
+        "FourSquare-TKY-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.8506510416666668,
+          "hit_at_1": 0.6394097222222223,
+          "ndcg": 0.841440964026374
+        }
+      }
+    },
+    "v2_full": {
+      "contexts": 2103,
+      "users": 400,
+      "pairwise_accuracy": 0.8352430555555556,
+      "hit_at_1": 0.6533101851851851,
+      "ndcg": 0.8404202042735905,
+      "per_source": {
+        "Gowalla-CA-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.7967447916666668,
+          "hit_at_1": 0.6014583333333332,
+          "ndcg": 0.8111716814608304
+        },
+        "FourSquare-NYC-POI": {
+          "users": 80,
+          "pairwise_accuracy": 0.8488802083333334,
+          "hit_at_1": 0.6729166666666667,
+          "ndcg": 0.8513912709164622
+        },
+        "FourSquare-TKY-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.8601041666666667,
+          "hit_at_1": 0.6855555555555553,
+          "ndcg": 0.8586976604434794
+        }
+      }
+    },
+    "v2_no_history": {
+      "contexts": 2103,
+      "users": 400,
+      "pairwise_accuracy": 0.8154340277777777,
+      "hit_at_1": 0.6140393518518517,
+      "ndcg": 0.8220002231609872,
+      "per_source": {
+        "Gowalla-CA-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.7871874999999999,
+          "hit_at_1": 0.5736458333333332,
+          "ndcg": 0.7996716221217155
+        },
+        "FourSquare-NYC-POI": {
+          "users": 80,
+          "pairwise_accuracy": 0.8119010416666669,
+          "hit_at_1": 0.6115625,
+          "ndcg": 0.8200501268952
+        },
+        "FourSquare-TKY-POI": {
+          "users": 160,
+          "pairwise_accuracy": 0.8472135416666665,
+          "hit_at_1": 0.6569097222222219,
+          "ndcg": 0.8462789204660466
+        }
+      }
+    }
+  },
+  "contrasts": {
+    "v3_minus_v2": {
+      "pairwise_accuracy": {
+        "delta": 0.020494791666666654,
+        "ci95": [
+          0.011683159722222218,
+          0.02949652777777777
+        ]
+      },
+      "hit_at_1": {
+        "delta": 0.0341550925925926,
+        "ci95": [
+          0.01688657407407408,
+          0.05230468749999998
+        ]
+      },
+      "ndcg": {
+        "delta": 0.01721907004271964,
+        "ci95": [
+          0.009853016548140678,
+          0.024928368868955816
+        ]
+      }
+    },
+    "history_increment": {
+      "pairwise_accuracy": {
+        "delta": 0.024548611111111108,
+        "ci95": [
+          0.015946180555555554,
+          0.033298611111111105
+        ]
+      },
+      "hit_at_1": {
+        "delta": 0.04266203703703703,
+        "ci95": [
+          0.025531250000000002,
+          0.05953761574074074
+        ]
+      },
+      "ndcg": {
+        "delta": 0.02119263664259266,
+        "ci95": [
+          0.013692259633931335,
+          0.028749046377468442
+        ]
+      }
+    },
+    "correct_minus_shuffled_history": {
+      "pairwise_accuracy": {
+        "delta": 0.033854166666666664,
+        "ci95": [
+          0.023662760416666657,
+          0.043689236111111106
+        ]
+      },
+      "hit_at_1": {
+        "delta": 0.08453703703703704,
+        "ci95": [
+          0.06648119212962963,
+          0.10307899305555555
+        ]
+      },
+      "ndcg": {
+        "delta": 0.03706125857973085,
+        "ci95": [
+          0.028812231563463547,
+          0.04529343151817466
+        ]
+      }
+    }
+  },
+  "data_provenance": "New panel users were not in the deployed Qwen parameter-training subset or prior test panels. An unused earlier residual-statistics exploration had aggregated the original train pool; no such statistics/residual are used in this Qwen-only experiment.",
+  "scope": "sampled cross-category user-held-out comparison; no same-category labels"
+}

@@ -18,6 +18,12 @@ CHECKPOINT_CONFIG = "preference_config.json"
 HEAD_FILE = "score_head.safetensors"
 
 
+def model_reference(value):
+    path = Path(value).expanduser()
+    local = Path(__file__).resolve().parents[1] / path
+    return str(local.resolve()) if local.exists() else str(value)
+
+
 def resolve_device(value: str | None = None) -> torch.device:
     requested = (value or "auto").strip().lower()
     if requested == "auto":
@@ -59,13 +65,21 @@ class PreferenceScoringModel(nn.Module):
         *,
         device: torch.device,
         gradient_checkpointing: bool = False,
+        lora_rank: int = 0,
     ) -> "PreferenceScoringModel":
         dtype = preferred_dtype(device)
-        backbone = AutoModel.from_pretrained(model_name, dtype=dtype)
+        backbone = AutoModel.from_pretrained(model_reference(model_name), dtype=dtype)
         if gradient_checkpointing and hasattr(backbone, "gradient_checkpointing_enable"):
             backbone.gradient_checkpointing_enable()
         if hasattr(backbone.config, "use_cache"):
             backbone.config.use_cache = False
+        if lora_rank:
+            from peft import LoraConfig, TaskType, get_peft_model
+            backbone = get_peft_model(backbone, LoraConfig(r=lora_rank,lora_alpha=2*lora_rank,
+                lora_dropout=0.05,bias="none",task_type=TaskType.FEATURE_EXTRACTION,
+                target_modules=["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"]))
+            if gradient_checkpointing:
+                backbone.enable_input_require_grads()
         model = cls(backbone)
         return model.to(device)
 
@@ -110,6 +124,7 @@ class PreferenceScoringModel(nn.Module):
             "history_char_limit": int(history_char_limit),
             "score_semantics": "unbounded_pairwise_preference_logit",
             "runtime_normalization": "candidate_set_zscore_then_sigmoid",
+            "normalize_runtime_categories": True,
         }
         if extra:
             payload.update(extra)
@@ -124,12 +139,15 @@ class PreferenceScoringModel(nn.Module):
         checkpoint: str | Path,
         *,
         device: torch.device,
+        for_training: bool = False,
     ) -> tuple["PreferenceScoringModel", object, dict]:
         root = Path(checkpoint)
         config_path = root / CHECKPOINT_CONFIG
         if not config_path.is_file():
             raise FileNotFoundError(config_path)
         metadata = json.loads(config_path.read_text(encoding="utf-8"))
+        if metadata.get("disable_cudnn_sdp"):
+            torch.backends.cuda.enable_cudnn_sdp(False)
         tokenizer = AutoTokenizer.from_pretrained(root / "tokenizer")
         if tokenizer.pad_token_id is None:
             tokenizer.pad_token = tokenizer.eos_token
@@ -137,7 +155,12 @@ class PreferenceScoringModel(nn.Module):
         tokenizer.truncation_side = "left"
 
         dtype = preferred_dtype(device)
-        backbone = AutoModel.from_pretrained(root / "backbone", dtype=dtype)
+        if (root / "backbone" / "adapter_config.json").is_file():
+            from peft import PeftModel
+            backbone = AutoModel.from_pretrained(model_reference(metadata["base_model"]),dtype=dtype)
+            backbone = PeftModel.from_pretrained(backbone,str(root/"backbone"),is_trainable=for_training)
+        else:
+            backbone = AutoModel.from_pretrained(root / "backbone", dtype=dtype)
         if hasattr(backbone.config, "use_cache"):
             backbone.config.use_cache = False
         model = cls(backbone)
@@ -148,7 +171,7 @@ class PreferenceScoringModel(nn.Module):
 
 
 def load_tokenizer(model_name: str):
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_reference(model_name))
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "right"
@@ -194,6 +217,7 @@ class PreferenceScorer:
             history_char_limit or metadata.get("history_char_limit", 6000)
         )
         self.model.eval()
+        self.history_aliases = {}
 
     @torch.inference_mode()
     def score_prompts(self, prompts: Sequence[str]) -> list[float]:
@@ -213,10 +237,18 @@ class PreferenceScorer:
         return scores
 
     def score_pois(self, profile: UserProfile, candidates: Sequence[POI]) -> list[float]:
+        if getattr(self,"metadata",{}).get("normalize_runtime_categories"):
+            from dataclasses import replace
+            from .processing.common import normalized
+            aliases=getattr(self,"history_aliases",{})
+            history=[aliases.get(normalized(value),value).replace("_"," ").title() for value in profile.travel_history]
+            profile=replace(profile,travel_history=history)
+            candidates=[replace(poi,category=poi.category.replace("_"," ").title()) for poi in candidates]
         prompts = build_runtime_prompts(
             profile,
             candidates,
             history_char_limit=self.history_char_limit,
+            history_format=getattr(self,"metadata",{}).get("history_format","sequence"),
         )
         # Category-only prompts repeat across many POIs. Score each distinct
         # input once, then preserve the original POI order for downstream blending.
@@ -225,4 +257,5 @@ class PreferenceScorer:
         if len(unique_scores) != len(unique_prompts):
             raise RuntimeError("Preference scorer returned the wrong number of scores")
         score_by_prompt = dict(zip(unique_prompts, unique_scores))
-        return [score_by_prompt[prompt] for prompt in prompts]
+        scores = [score_by_prompt[prompt] for prompt in prompts]
+        return scores

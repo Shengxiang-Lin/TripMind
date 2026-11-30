@@ -28,5 +28,5 @@ def resolve_runtime_data(data: dict) -> dict:
         if not file.is_relative_to(run) or sha256(file)!=digest:
             raise ValueError(f"Data artifact checksum mismatch: {relative}")
     resolved.update(poi_dir=str(run/"poi"),knowledge_index=str(run/"knowledge"),
-                    city_aliases_file=str(run/"cities.json"),bundle_id=pointer["build_id"])
+                    catalog_file=str(run/"catalog.sqlite"),city_aliases_file=str(run/"cities.json"),bundle_id=pointer["build_id"])
     return resolved

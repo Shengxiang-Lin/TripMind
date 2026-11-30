@@ -19,6 +19,12 @@ class UserProfile:
     country: str = "China"
     start_date: Optional[str] = None
     currency: str = "CNY"
+    include_essentials: bool = False
+    origin_city: str = ""
+    party_size: int = 1
+    rooms: int = 1
+    return_trip: bool = True
+    intercity_mode: str = "auto"
 
 
 @dataclass
@@ -104,6 +110,7 @@ class DayPlan:
     estimated_cost: float
     travel_distance_km: float
     travel_duration_min: int
+    activities: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -117,3 +124,7 @@ class Itinerary:
     realtime_status: str = "disabled"
     knowledge_sources: List[dict] = field(default_factory=list)
     personalization_status: str = "heuristic"
+    cost_breakdown: dict = field(default_factory=dict)
+    accommodation: dict = field(default_factory=dict)
+    intercity: list[dict] = field(default_factory=list)
+    planning_scope: str = "attractions"

@@ -1,0 +1,14 @@
+{
+  "train": {
+    "identical_category_text_pairs": 137,
+    "pairs": 18000
+  },
+  "validation": {
+    "identical_category_text_pairs": 31,
+    "pairs": 3600
+  },
+  "test": {
+    "identical_category_text_pairs": 60,
+    "pairs": 8412
+  }
+}

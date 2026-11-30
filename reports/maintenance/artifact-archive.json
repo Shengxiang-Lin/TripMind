@@ -1,0 +1,36 @@
+{
+  "archive": "/home/lsx/TripMind-archive/cleanup-20261201-003457",
+  "moves": [
+    [
+      "checkpoints/tripmind-preference-personalized-v3",
+      "models/preference"
+    ],
+    [
+      "work/model-smoke/base-model",
+      "models/base/qwen2.5-0.5b-instruct"
+    ],
+    [
+      "data/processed/personalization_v3",
+      "data/processed/preference"
+    ]
+  ],
+  "archived_artifacts": [
+    "checkpoints",
+    "work",
+    "data/processed/ranking_smoke_unlabeled",
+    "data/processed/sample",
+    "data/processed/production_live",
+    "data/processed/live_smoke",
+    "data/processed/genup_preference",
+    "data/processed/personalization_v2",
+    "data/processed/production_validation.json",
+    "data/processed/genup_preference_usersplit_joint",
+    "data/processed/ranking_teacher_smoke",
+    "data/processed/personalization_confirmation",
+    "data/processed/ranking_smoke_debug",
+    "data/raw/stravl",
+    "data/sft_split_manifest.json",
+    "data/sft_seed_chinatravel.jsonl",
+    "data/dataset_info.json"
+  ]
+}

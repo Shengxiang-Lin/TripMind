@@ -8,6 +8,9 @@ import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
+from tripmind.runtime import ensure_runtime
+if __name__ == '__main__':
+    ensure_runtime()
 from filelock import FileLock
 from tripmind.config import get_config,resolve_project_path
 from tripmind.processing.common import CITY_NAMES,canonical_city,sha256,stable_id,write_json,atomic_json

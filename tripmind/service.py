@@ -85,7 +85,7 @@ def build_personalized_ranker(
 
     model_cfg = config.get("preference_model", {})
     checkpoint = resolve_project_path(
-        model_cfg.get("checkpoint", "checkpoints/tripmind-preference/best")
+        model_cfg.get("checkpoint", "models/preference")
     )
     config_file = checkpoint / "preference_config.json"
 
@@ -171,6 +171,11 @@ class TripMindService:
             self.personalization_status,
             self.personalization_notice,
         ) = build_personalized_ranker(self.config)
+        if hasattr(self.ranker,"scorer") and hasattr(self.ranker.scorer,"history_aliases"):
+            aliases={}
+            for poi in self.pois:
+                for name in [poi.name,*poi.aliases]:aliases.setdefault(normalized(name),set()).add(poi.category)
+            self.ranker.scorer.history_aliases={name:next(iter(values)) for name,values in aliases.items() if len(values)==1}
         self.preference_mode = str(
             self.config.get("providers", {}).get("preference", "auto")
         ).strip().lower()
@@ -178,6 +183,11 @@ class TripMindService:
         self.map = map_provider or build_map_provider(self.config)
         self.realtime = realtime_provider or build_realtime_provider(self.config)
         self.planner = GreedyConstraintPlanner(self.map)
+        self.joint_planner = None
+        if data_cfg.get("catalog_file"):
+            from .travel_catalog import load_travel_catalog
+            from .joint_planner import UnifiedTripPlanner
+            self.joint_planner = UnifiedTripPlanner(self.map, load_travel_catalog(data_cfg["catalog_file"]))
 
     def plan(
         self, profile: UserProfile, exclude_poi_ids: set[str] | None = None
@@ -189,7 +199,16 @@ class TripMindService:
             in {"china", "中国", "中华人民共和国", "prc", ""}
             else profile.country
         )
-        profile = replace(profile, city=city, country=country)
+        origin = self.city_lookup.get(normalized(profile.origin_city), profile.origin_city.strip())
+        profile = replace(profile, city=city, country=country, origin_city=origin)
+        if profile.include_essentials:
+            if self.joint_planner is None:
+                raise ValueError("完整规划需要已处理的数据包，请执行 scripts/build_data.py。")
+            for value in [profile.party_size, profile.rooms]:
+                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                    raise ValueError("人数和房间数必须为正整数。")
+            if profile.intercity_mode not in {"auto", "train", "flight"}:
+                raise ValueError("跨城方式必须为 auto/train/flight。")
         if isinstance(profile.days, bool) or not isinstance(profile.days, int) or profile.days < 1:
             raise ValueError("Trip days must be a positive integer.")
         if not math.isfinite(profile.budget) or profile.budget < 0:
@@ -263,7 +282,13 @@ class TripMindService:
             if signal.hard_constraint and signal.effect == "avoid"
         }
 
-        days = self.planner.plan(profile, ranked, blocked_pois=blocked, all_pois=candidates)
+        joint = None
+        if profile.include_essentials:
+            joint = self.joint_planner.plan(profile, ranked, blocked_pois=blocked)
+            days = joint.days
+            warnings.extend(joint.warnings)
+        else:
+            days = self.planner.plan(profile, ranked, blocked_pois=blocked, all_pois=candidates)
         total_cost = round(sum(day.estimated_cost for day in days), 2)
         if isinstance(self.map, FallbackMapProvider) and any(
             item.travel_from_previous and not item.travel_from_previous.grounded
@@ -284,6 +309,10 @@ class TripMindService:
             warnings=warnings,
             realtime_status=realtime_status,
             personalization_status=personalization_status,
+            cost_breakdown=joint.costs if joint else {},
+            accommodation=joint.hotel if joint else {},
+            intercity=joint.intercity if joint else [],
+            planning_scope="joint" if joint else "attractions",
         )
 
 
@@ -300,6 +329,9 @@ def _signal_markdown(signal: RealtimeSignal) -> str:
 
 
 def itinerary_to_markdown(itinerary: Itinerary) -> str:
+    if itinerary.planning_scope == "joint":
+        from .trip_report import joint_markdown
+        return joint_markdown(itinerary)
     lines: List[str] = []
     p = itinerary.profile
     location = f"{p.city}, {p.country}" if p.country else p.city

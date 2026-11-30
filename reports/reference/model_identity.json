@@ -1,0 +1,10 @@
+{
+  "weights": {
+    "score_head.safetensors": "4d2f0b95d87801b0b4ec03a67ec336aee766215dc00c76500d4de2d4ff00e728",
+    "backbone/adapter_model.safetensors": "e51c5354d4ed0286d393c1c3d28ba6b2ea178a8a54a50b24ee9583c6f44724b2"
+  },
+  "relocation_only": true,
+  "original_checkpoint": "checkpoints/tripmind-preference-personalized-v3",
+  "current_checkpoint": "models/preference",
+  "note": "Only base-model location strings changed; trained tensors match verified pre-cleanup backup."
+}

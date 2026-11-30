@@ -1,17 +1,20 @@
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 from pathlib import Path
 from typing import Iterable
 
-import requests
-from huggingface_hub import snapshot_download
-
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from tripmind.runtime import ensure_runtime
+if __name__ == '__main__':
+    ensure_runtime()
+import requests
+from huggingface_hub import snapshot_download
+from tqdm import tqdm
 
 from tripmind.config import get_config, resolve_project_path
 
@@ -40,8 +43,11 @@ def _download_file(url: str, target: Path, force: bool = False) -> None:
         url, stream=True, timeout=60, headers={"User-Agent": HTTP_USER_AGENT}
     ) as response:
         response.raise_for_status()
-        with temp.open("wb") as f:
-            shutil.copyfileobj(response.raw, f)
+        total = int(response.headers.get("Content-Length", 0)) or None
+        with temp.open("wb") as f, tqdm(total=total, unit="B", unit_scale=True, desc=target.name) as progress:
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                if chunk:
+                    f.write(chunk); progress.update(len(chunk))
     temp.replace(target)
     print(f"[done] {target}")
 
@@ -54,14 +60,6 @@ def _download_wikivoyage(
         filename = wiki_cfg["dump_filename"].format(lang=lang)
         url = wiki_cfg["dump_url"].format(lang=lang, filename=filename)
         _download_file(url, raw_dir / "wikivoyage" / lang / filename, force=force)
-
-
-def _download_stravl(cfg: dict, raw_dir: Path, force: bool) -> None:
-    """Optional legacy auxiliary dataset; not part of the default training route."""
-    item = cfg["data"]["public_preferences"]["stravl"]
-    target = raw_dir / "stravl"
-    _download_file(item["csv_url"], target / "Stravl_Travel_Preference_Data.csv", force)
-    _download_file(item["destinations_url"], target / "destination_ids.txt", force)
 
 
 def _download_genup(cfg: dict, raw_dir: Path, source: str) -> None:
@@ -88,13 +86,11 @@ def parse_args() -> argparse.Namespace:
             "genup-nyc",
             "genup-tky",
             "genup-ca",
-            "stravl",
         ],
         default="all",
         help=(
             "'core' = ChinaTravel + Sandbox + Wikivoyage; "
             "'genup'/'preferences' = GenUP NYC/Tokyo/California. "
-            "Stravl is optional and must be requested explicitly."
         ),
     )
     parser.add_argument("--languages", nargs="+", default=None)
@@ -128,8 +124,6 @@ def main() -> None:
     if "wikivoyage" in sources:
         languages = args.languages or cfg["data"]["wikivoyage"].get("languages", ["zh", "en"])
         _download_wikivoyage(cfg, languages, raw_dir, args.force)
-    if "stravl" in sources:
-        _download_stravl(cfg, raw_dir, args.force)
     for source in ("nyc", "tky", "ca"):
         if f"genup-{source}" in sources:
             _download_genup(cfg, raw_dir, source)
