@@ -185,7 +185,7 @@
 }
 @media(max-width:950px) {
   .tm-shell .tm-nav-links { display:none; }
-  .tm-shell .tm-shell { padding:10px 12px; }
+  .tm-shell { padding:10px 12px; }
   .tm-shell .tm-main-layout > * { max-width:100%; }
 }
 @media(max-width:600px) {
@@ -195,3 +195,20 @@
   .tm-shell .tm-poi-content:has(.tm-poi-image) { grid-template-columns:minmax(0,1fr) 92px; }
   .tm-shell .tm-cost-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Numbered timeline matches the map's day palette. */
+.tm-shell .tm-day-card { --tm-day-color:#0e8279; }
+.tm-shell .tm-day-card[data-tm-day="2"] { --tm-day-color:#6b54bc; }
+.tm-shell .tm-day-card[data-tm-day="3"] { --tm-day-color:#cf703b; }
+.tm-shell .tm-day-card[data-tm-day="4"] { --tm-day-color:#2877b5; }
+.tm-shell .tm-day-card[data-tm-day="5"] { --tm-day-color:#bd4d78; }
+.tm-shell .tm-day-card .tm-day-number { color:var(--tm-day-color); }
+.tm-shell .tm-timeline-marker { flex-basis:25px; }
+.tm-shell .tm-timeline-marker span { width:23px; height:23px; display:grid; place-items:center; color:white; background:var(--tm-day-color); font-size:10px; font-weight:750; margin-top:11px; box-shadow:0 0 0 3px #f0f3f2; }
+.tm-shell .tm-timeline-marker::before { top:23px; }
+.tm-shell .tm-route-info { margin-left:35px; }
+.tm-shell .tm-map-placeholder { background:#fff; border:1px solid var(--tm-line); border-radius:14px; padding:16px; }
+.tm-shell .tm-map-placeholder h3 { font-size:19px; margin:6px 0 12px; color:var(--tm-ink); }
+.tm-shell .tm-map-placeholder-art { height:255px; display:grid; place-items:center; border-radius:12px; background:repeating-linear-gradient(32deg,transparent 0 49px,#ffffff90 50px 52px),repeating-linear-gradient(-49deg,transparent 0 45px,#ffffff9c 46px 49px),linear-gradient(135deg,#dcece1,#edf2e5); }
+.tm-shell .tm-map-placeholder-art span { width:52px; height:52px; display:grid; place-items:center; background:white; border-radius:50%; color:var(--tm-accent); font-size:32px; box-shadow:0 3px 16px #1d59432b; }
+.tm-shell .tm-map-placeholder p { color:var(--tm-muted); font-size:12px; }

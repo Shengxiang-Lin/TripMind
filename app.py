@@ -296,7 +296,7 @@ def render_itinerary_cards(itinerary):
 
             parts.append('<div class="tm-timeline-item">')
             parts.append(
-                '<div class="tm-timeline-marker"><span></span></div>'
+                f'<div class="tm-timeline-marker"><span>{event_index}</span></div>'
             )
             parts.append(f'<article class="tm-poi-card" data-tm-map-key="d{day.day}-e{event_index}">')
             parts.append('<div class="tm-poi-content">')
@@ -472,7 +472,7 @@ def launch_demo(**kwargs):
     return demo.launch(**{**_launch_styles, **kwargs})
 
 
-with gr.Blocks(title="TripMind | AI Travel Planner", analytics_enabled=False,
+with gr.Blocks(title="TripMind | AI Travel Planner", analytics_enabled=False, fill_width=True,
                elem_id="tripmind-app", **_block_styles) as demo:
     with gr.Column(elem_id="tripmind-workspace", elem_classes=["tm-shell"]):
         gr.HTML(
@@ -524,11 +524,14 @@ with gr.Blocks(title="TripMind | AI Travel Planner", analytics_enabled=False,
                 with gr.Tabs():
                     with gr.Tab("行程总览"):
                         output = gr.HTML(value=(
-                            '<div class="tm-welcome"><div class="tm-welcome-symbol">✦</div>'
+                            '<div class="tm-plan-workspace"><div class="tm-welcome"><div class="tm-welcome-symbol">✦</div>'
                             '<h2>准备好探索了吗？</h2><p>填写左侧旅行信息，点击生成行程。</p>'
                             '<div class="tm-welcome-grid"><div><strong>为你推荐</strong><span>兴趣、同行人群与历史偏好</span></div>'
                             '<div><strong>合理安排</strong><span>时间、路程与预算约束</span></div>'
                             '<div><strong>灵活调整</strong><span>排除景点并重新规划</span></div></div></div>'
+                            '<aside class="tm-map-panel tm-map-placeholder"><span class="tm-kicker">EXPLORE YOUR ROUTE</span>'
+                            '<h3>旅行地图</h3><div class="tm-map-placeholder-art"><span>⌖</span></div>'
+                            '<p>生成行程后，在地图中查看每日景点与路线。</p></aside></div>'
                         ), elem_classes=["tm-itinerary-output"])
                     with gr.Tab("调整景点"):
                         gr.Markdown("勾选不想去的候选景点，然后重新规划。")
