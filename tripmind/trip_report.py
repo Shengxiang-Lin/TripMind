@@ -75,9 +75,10 @@ def joint_html(itinerary, image_for_poi=None):
         )
     parts.append('<div class="tm-friendly-notice">酒店、餐饮与城际班次来自静态快照；市内交通费用为估算。请在出行前核实，不执行实时预订。</div>')
     for day in itinerary.days:
-        parts.append(f'<section class="tm-day-card"><div class="tm-day-heading"><span class="tm-day-number">DAY {day.day:02d}</span><span class="tm-day-label">第 {day.day} 天</span></div><div class="tm-timeline">')
+        parts.append(f'<section class="tm-day-card" data-tm-day="{day.day}"><div class="tm-day-heading"><span class="tm-day-number">DAY {day.day:02d}</span><span class="tm-day-label">第 {day.day} 天</span></div><div class="tm-timeline">')
         by_id = {item.poi.poi_id: item for item in day.items}
-        for event in day.activities:
+        attraction_number = 0
+        for event_index, event in enumerate(day.activities, 1):
             r = event.get("travel_from_previous")
             if r:
                 parts.append(
@@ -90,9 +91,14 @@ def joint_html(itinerary, image_for_poi=None):
             item = by_id.get(event.get("poi_id")) if event["kind"] == "attraction" else None
             image = image_for_poi(item.poi) if item and image_for_poi else ""
             style = "attraction" if item else "meal" if event["kind"] == "meal" else "transport" if event["kind"] in {"intercity", "terminal_transfer", "arrival_buffer", "boarding_buffer"} else "stay"
+            if event["kind"] == "attraction":
+                attraction_number += 1
+                symbol = str(attraction_number)
+            else:
+                symbol = "餐" if style == "meal" else "住" if style == "stay" else "站"
             parts.extend([
-                '<div class="tm-timeline-item"><div class="tm-timeline-marker"><span></span></div>',
-                f'<article class="tm-event-card tm-event-{style}"><div class="tm-event-body">',
+                f'<div class="tm-timeline-item"><div class="tm-timeline-marker"><span>{symbol}</span></div>',
+                f'<article class="tm-event-card tm-event-{style}" data-tm-map-key="d{day.day}-e{event_index}"><div class="tm-event-body">',
                 f'<div class="tm-event-top"><span class="tm-event-time">{clock(event["start_min"])}–{clock(event["end_min"])}</span><span class="tm-event-kind">{escape(kind)}</span></div>',
                 f'<h4><strong>{escape(kind)} · {escape(event["name"])}</strong></h4>',
             ])

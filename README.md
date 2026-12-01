@@ -154,3 +154,21 @@ python -m training.train --data-root data/processed/preference_20_candidates \
 ```
 
 正式测试报告提供采样HR@1/3/5/10、NDCG@1/3/5/10、MRR@5。单正例下NDCG@1=HR@1；20候选中HR@5已不再恒为1。训练期间legacy sampled_ndcg按完整候选列表计算，5候选对应@5、20候选对应@20，并在验证输出中记录cutoff；它的保守并列规则与正式报告的并列位置期望不同。
+
+
+### Interactive itinerary map
+
+The Gradio workspace now includes a Leaflet 1.9.4 map beside the itinerary, day filters, numbered attraction markers, known restaurant/hotel/station coordinates, and clickable marker details. It uses OpenStreetMap tiles with attribution (no additional key; the browser must reach the Leaflet CDN and OSM tile service). Missing/approximate coordinates are not plotted. Intercity travel is not drawn as local road geometry. The existing recommendation and planning endpoints retain their four outputs.
+
+```bash
+python app.py
+# Optional: request ORS Directions geometry for selected grounded legs only
+TRIPMIND_MAP_DIRECTIONS=1 python app.py
+```
+
+By default the map uses the existing itinerary coordinates and dashed schematic lines. If Directions is enabled, at most 12 additional route requests per generated itinerary can use the existing ORS provider/key. Solid lines indicate available road geometry; unavailable geometry falls back to clearly marked schematic lines. The visualization does not replace the planner's distance, duration or cost calculations. OSM tile/network failures must not block the text itinerary. See https://operations.osmfoundation.org/policies/tiles/ for the public tile service policy.
+
+```bash
+python -m unittest tests.test_map_view tests.test_trip_report
+python evaluation/check_ui.py
+```

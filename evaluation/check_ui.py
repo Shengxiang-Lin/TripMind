@@ -25,7 +25,7 @@ def main():
         result=original_plan(*values,**kwargs);captured.append(result);return result
     app.service.plan=capture_plan
     try:
-        app.demo.launch(server_name='127.0.0.1',server_port=port,share=False,prevent_thread_lock=True,quiet=True)
+        app.launch_demo(server_name='127.0.0.1',server_port=port,share=False,prevent_thread_lock=True,quiet=True)
         url=f'http://127.0.0.1:{port}'
         session=requests.Session();session.trust_env=False
         assert session.get(url,timeout=10).status_code==200
@@ -36,6 +36,7 @@ def main():
         assert isinstance(outputs,(tuple,list)) and len(outputs)==4
         text=outputs[0]
         assert '完整行程' in text and '计划总支出' in text
+        assert 'data-tm-map=' in text and 'tm-map-canvas' in text, 'Missing map payload'
         assert '午餐' in text and '住宿' in text and '城际交通' in text,text
         if args.learned:assert 'learned-genup' in text
         selected=next(p for p in app.service.pois if f'<strong>游玩 · {html.escape(p.name)}</strong>' in text)
@@ -43,7 +44,7 @@ def main():
         # keeps external API usage bounded and tests repeated plan cache reuse.
         if not args.live:
             replanned=client.predict(*inputs,[selected.poi_id],api_name='/replan')
-            assert '完整行程' in replanned[0]
+            assert '完整行程' in replanned[0] and 'data-tm-map=' in replanned[0]
             assert f'<strong>游玩 · {html.escape(selected.name)}</strong>' not in replanned[0]
             summary=client.predict(*inputs,api_name='/ai_suggest')
             assert '完整行程' in summary[1]
