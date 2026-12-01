@@ -156,22 +156,51 @@ def itinerary_images(itinerary):
     return gallery, "\n\n".join(notices + credits)
 
 def preference_label(item):
-    label = f"Preference {item.score:.2f}"
+    label = f"偏好 {item.score:.2f}"
     reasons = dict(reason.split(":", 1) for reason in item.reasons if ":" in reason)
     try:
         learned = float(reasons["learned_preference_normalized"])
-        label += f" · learned {learned:.2f}"
+        label += f" · 模型 {learned:.2f}"
         if "heuristic_blend" in reasons:
-            label += f" · heuristic {float(reasons['heuristic_blend']):.0%}"
+            label += f" · 规则权重 {float(reasons['heuristic_blend']):.0%}"
     except (KeyError, ValueError):
         pass
     return label
 
 
+def image_data(poi):
+    """Load a matched local POI image and return an embedded data URL."""
+    try:
+        image_id = find_poi_image(poi)
+        relative = POI_IMAGE_PATHS.get(image_id) if image_id else None
+        if not relative:
+            return ""
+
+        relative_path = Path(relative)
+        if relative_path.is_absolute():
+            return ""
+
+        local_path = (PROJECT_ROOT / relative_path).resolve()
+        if not local_path.is_relative_to(PROJECT_ROOT):
+            return ""
+
+        with Image.open(local_path) as source:
+            picture = source.convert("RGB")
+            picture.thumbnail((1200, 800))
+            buffer = io.BytesIO()
+            picture.save(buffer, format="JPEG", quality=84, optimize=True)
+
+        encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+        return f"data:image/jpeg;base64,{encoded}"
+    except Exception:
+        # A missing or unreadable image must not break the itinerary.
+        return ""
+
+
 def render_itinerary_html(itinerary):
     if itinerary.planning_scope == "joint":
         from tripmind.trip_report import joint_html
-        return joint_html(itinerary)
+        return joint_html(itinerary, image_for_poi=image_data)
     """Render a personalized itinerary as image-rich HTML cards."""
 
     p = itinerary.profile
@@ -184,62 +213,34 @@ def render_itinerary_html(itinerary):
     def time_text(value):
         return f"{value // 60:02d}:{value % 60:02d}"
 
-    def image_data(poi):
-        """Load a matched local POI image and return an embedded data URL."""
-        try:
-            image_id = find_poi_image(poi)
-            relative = POI_IMAGE_PATHS.get(image_id) if image_id else None
-            if not relative:
-                return ""
-
-            relative_path = Path(relative)
-            if relative_path.is_absolute():
-                return ""
-
-            local_path = (PROJECT_ROOT / relative_path).resolve()
-            if not local_path.is_relative_to(PROJECT_ROOT):
-                return ""
-
-            with Image.open(local_path) as source:
-                picture = source.convert("RGB")
-                picture.thumbnail((1200, 800))
-                buffer = io.BytesIO()
-                picture.save(buffer, format="JPEG", quality=84, optimize=True)
-
-            encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
-            return f"data:image/jpeg;base64,{encoded}"
-        except Exception:
-            # A missing or unreadable image must not break the itinerary.
-            return ""
-
     location = f"{p.city}, {p.country}" if p.country else p.city
 
     parts = [
         '<div class="tm-itinerary">',
         '<div class="tm-itinerary-hero">',
-        '<div class="tm-itinerary-eyebrow">YOUR PERSONALIZED JOURNEY · '
+        '<div class="tm-itinerary-eyebrow">个性化行程 · '
         f'<span class="tm-ranker-badge">{safe(itinerary.personalization_status)}</span></div>',
         f'<h2>{safe(location)}</h2>',
-        f'<p>{p.days}-Day Personalized Travel Plan</p>',
+        f'<p>{p.days} 天旅行计划</p>',
         '</div>',
         '<div class="tm-itinerary-stats">',
-        f'<div class="tm-stat"><strong>{total_places}</strong><span>Attractions</span></div>',
-        f'<div class="tm-stat"><strong>{len(itinerary.days)}</strong><span>Travel days</span></div>',
-        f'<div class="tm-stat"><strong>{total_distance:.1f} km</strong><span>Travel distance</span></div>',
-        f'<div class="tm-stat"><strong>{safe(ticket_price_text(itinerary.total_estimated_cost, p.currency))}*</strong><span>Ticket cost</span></div>',
+        f'<div class="tm-stat"><strong>{total_places}</strong><span>景点</span></div>',
+        f'<div class="tm-stat"><strong>{len(itinerary.days)}</strong><span>旅行天数</span></div>',
+        f'<div class="tm-stat"><strong>{total_distance:.1f} km</strong><span>市内路程</span></div>',
+        f'<div class="tm-stat"><strong>{safe(ticket_price_text(itinerary.total_estimated_cost, p.currency))}*</strong><span>门票费用</span></div>',
         '</div>',
     ]
 
     if p.start_date:
         parts.append(
-            f'<div class="tm-itinerary-date">Travel date: {safe(p.start_date)}</div>'
+            f'<div class="tm-itinerary-date">出发日期：{safe(p.start_date)}</div>'
         )
 
     if itinerary.warnings:
         parts.append(
             '<div class="tm-friendly-notice">'
-            'Some planning conditions may affect the available attractions. '
-            'Please confirm opening hours and ticket information before departure.'
+            '部分规划条件可能影响景点选择。'
+            '出发前请核实开放时间及票价。'
             '</div>'
         )
 
@@ -248,15 +249,15 @@ def render_itinerary_html(itinerary):
             '<section class="tm-day-card">',
             '<div class="tm-day-heading">',
             f'<span class="tm-day-number">DAY {day.day:02d}</span>',
-            '<span class="tm-day-label">YOUR DAILY ADVENTURE</span>',
+            '<span class="tm-day-label">当日行程</span>',
             '</div>',
         ])
 
         if not day.items:
             parts.append(
                 '<div class="tm-empty-state">'
-                'No feasible attractions were found for this day. '
-                'Please adjust your preferences or budget.'
+                '当日暂无可行景点。'
+                '请调整偏好或预算。'
                 '</div>'
             )
             parts.append('</section>')
@@ -279,11 +280,11 @@ def render_itinerary_html(itinerary):
 
             # Visit time and duration are separate elements for consistent spacing.
             parts.append(
-                '<div class="tm-poi-time" style="display:flex!important;justify-content:flex-start!important;align-items:center!important;flex-wrap:wrap!important;column-gap:5ch!important;row-gap:8px!important;width:100%!important;">'
-                f'<span class="tm-time-range" style="display:inline-block!important;white-space:nowrap!important;">'
+                '<div class="tm-poi-time">'
+                f'<span class="tm-time-range">'
                 f'{time_text(item.start_min)} – {time_text(item.end_min)}'
                 '</span>'
-                f'<span class="tm-time-duration" style="display:inline-block!important;white-space:nowrap!important;">'
+                f'<span class="tm-time-duration">'
                 f'{duration // 60}h {duration % 60:02d}m'
                 '</span>'
                 '</div>'
@@ -308,9 +309,9 @@ def render_itinerary_html(itinerary):
                 )
 
             parts.append(
-                '<div class="tm-poi-meta" style="display:flex!important;align-items:center!important;flex-wrap:wrap!important;column-gap:28px!important;row-gap:10px!important;width:100%!important;margin-top:14px!important;">'
-                f'<span class="tm-poi-price" style="display:inline-block!important;white-space:nowrap!important;margin-right:4px!important;">{safe(ticket_price_text(poi.ticket_price, poi.currency))}*</span>'
-                f'<span class="tm-poi-score" style="display:inline-block!important;white-space:nowrap!important;">{preference_label(item)}</span>'
+                '<div class="tm-poi-meta">'
+                f'<span class="tm-poi-price">{safe(ticket_price_text(poi.ticket_price, poi.currency))}*</span>'
+                f'<span class="tm-poi-score">{preference_label(item)}</span>'
                 '</div>'
             )
 
@@ -324,20 +325,20 @@ def render_itinerary_html(itinerary):
             if item.travel_from_previous:
                 leg = item.travel_from_previous
                 parts.append(
-                    '<div class="tm-route-info" style="display:flex!important;align-items:center!important;flex-wrap:wrap!important;column-gap:28px!important;row-gap:8px!important;width:calc(100% - 27px)!important;">'
-                    f'<span class="tm-route-mode" style="display:inline-block!important;white-space:nowrap!important;">{safe(leg.mode)}</span>'
-                    f'<span class="tm-route-distance" style="display:inline-block!important;white-space:nowrap!important;">{leg.distance_km:.1f} km</span>'
-                    f'<span class="tm-route-duration" style="display:inline-block!important;white-space:nowrap!important;">About {leg.duration_min} min</span>'
+                    '<div class="tm-route-info">'
+                    f'<span class="tm-route-mode">{safe(leg.mode)}</span>'
+                    f'<span class="tm-route-distance">{leg.distance_km:.1f} km</span>'
+                    f'<span class="tm-route-duration">{leg.duration_min} 分钟 · {"路网查询" if leg.grounded else "距离估算"}</span>'
                     '</div>'
                 )
 
         parts.append('</div>')  # tm-timeline
         parts.append(
             '<div class="tm-day-summary">'
-            '<span>Daily travel distance</span>'
+            '<span>当日交通距离</span>'
             f'<strong>{day.travel_distance_km:.1f} km</strong>'
-            '<span>Estimated travel time</span>'
-            f'<strong>{day.travel_duration_min} min</strong>'
+            '<span>预计交通耗时</span>'
+            f'<strong>{day.travel_duration_min} 分钟</strong>'
             '</div>'
         )
         parts.append('</section>')
@@ -436,298 +437,91 @@ def ai_suggest(country, city, start_date, days, budget,
         return f"暂时无法生成行程摘要（{type(exc).__name__}）。请检查表单后重试。", ""
 
 
-with gr.Blocks(
-    title="TripMind | AI Travel Planner",
-    analytics_enabled=False,
-    elem_id="tripmind-app",
-) as demo:
+# Keep all existing endpoint inputs/outputs; only the presentation changes.
+UI_CSS = PROJECT_ROOT / "styles" / "tripmind.css"
 
-    # =========================
-    # Main page container
-    # =========================
+with gr.Blocks(title="TripMind | AI Travel Planner", analytics_enabled=False,
+               elem_id="tripmind-app") as demo:
     with gr.Column(elem_classes=["tm-shell"]):
-
-        # =========================
-        # 1. Top navigation / brand
-        # =========================
-        with gr.Row(elem_classes=["tm-topbar"]):
-            gr.Markdown(
-                "## ✦ TripMind",
-                elem_classes=["tm-brand"],
-            )
-
-            gr.Markdown(
-                "PERSONALIZED  ·  KNOWLEDGE-GROUNDED  ·  "
-                "REALTIME-AWARE",
-                elem_classes=["tm-topbar-note"],
-            )
-
-        # =========================
-        # 2. Hero section
-        # =========================
-        gr.Markdown(
-            """
-# Plan less. Explore more.
-
-Your personal AI travel companion. Discover destinations,
-create smarter itineraries, and enjoy every journey.
-            """,
-            elem_classes=["tm-hero"],
+        gr.HTML(
+            '<header class="tm-nav"><div class="tm-wordmark"><span class="tm-logo">T</span>'
+            '<div>TripMind <small>旅行规划助手</small></div></div>'
+            '<span class="tm-nav-caption">个性化推荐 · 实时信息 · 路线规划</span></header>'
         )
-
-        gr.Markdown(
-            f"**SUPPORTED DESTINATIONS**  ·  "
-            f"{', '.join(service.available_cities)}"
-            f"　 |　 **PREFERENCE RANKER**  ·  "
-            f"{service.personalization_status}",
-            elem_classes=["tm-meta-line"],
+        gr.HTML(
+            '<section class="tm-hero"><div class="tm-hero-copy">'
+            '<div class="tm-kicker">YOUR JOURNEY, YOUR WAY</div>'
+            '<h1>下一站，<em>由你决定。</em></h1>'
+            '<p>告诉我们你想去哪、和谁出发。把景点、食宿与交通整理成一份适合你的行程。</p>'
+            '</div><div class="tm-hero-art" aria-hidden="true">'
+            '<svg viewBox="0 0 320 138" fill="none" xmlns="http://www.w3.org/2000/svg">'
+            '<circle cx="244" cy="53" r="29" fill="#f2c88c"/><path d="M0 115L75 40 132 96 190 24 320 133H0Z" fill="#80a99c"/>'
+            '<path d="M0 125L95 75 148 121 235 68 320 138H0Z" fill="#b2ccbe"/>'
+            '<path d="M18 127C102 98 79 46 157 63S237 127 298 42" stroke="white" stroke-width="2.5" stroke-dasharray="5 7" stroke-linecap="round"/>'
+            '<circle cx="298" cy="42" r="6" fill="#f2c88c" stroke="white" stroke-width="2"/></svg></div></section>'
         )
-
-        # =========================
-        # 3. Main workspace
-        # =========================
         with gr.Row(elem_classes=["tm-main-layout"]):
-
-            # -------------------------
-            # Left: Trip preferences
-            # -------------------------
-            with gr.Column(
-                scale=1,
-                min_width=340,
-                elem_classes=["tm-panel", "tm-form-panel"],
-            ):
-
-                gr.Markdown(
-                    "### Build your trip\n"
-                    "Tell us a little about your next journey.",
-                    elem_classes=["tm-panel-heading"],
-                )
-
-                # Section 01: Destination
-                gr.Markdown(
-                    "01 / DESTINATION",
-                    elem_classes=["tm-section-title"],
-                )
-
-                country = gr.Textbox(
-                    value="China",
-                    label="Country",
-                    elem_classes=["tm-field"],
-                )
-
-                city = gr.Textbox(
-                    value="杭州",
-                    label="City",
-                    elem_classes=["tm-field"],
-                )
-
-                start_date = gr.Textbox(
-                    value=date.today().isoformat(),
-                    label="Start date (YYYY-MM-DD)",
-                    elem_classes=["tm-field"],
-                )
-
-                days = gr.Slider(
-                    1,
-                    5,
-                    value=2,
-                    step=1,
-                    label="Trip duration (days)",
-                    elem_classes=["tm-field"],
-                )
-
-                # Section 02: Budget and group
-                gr.Markdown(
-                    "02 / BUDGET & TRAVEL GROUP",
-                    elem_classes=["tm-section-title"],
-                )
-
-                budget = gr.Slider(
-                    300,
-                    8000,
-                    value=1500,
-                    step=100,
-                    label="Travel budget",
-                    elem_classes=["tm-field"],
-                )
-
-                currency = gr.Dropdown(
-                    ["CNY", "JPY", "USD", "EUR", "GBP"],
-                    value="CNY",
-                    label="Currency",
-                    elem_classes=["tm-field"],
-                )
-
-                age_group = gr.Dropdown(
-                    ["<18", "18-25", "26-40", "41-60", "60+"],
-                    value="18-25",
-                    label="Age group",
-                    elem_classes=["tm-field"],
-                )
-
-                travel_group = gr.Dropdown(
-                    ["solo", "couple", "friends", "family", "parents"],
-                    value="couple",
-                    label="Travel group",
-                    elem_classes=["tm-field"],
-                )
-
-                # Section 03: Preferences
-                gr.Markdown(
-                    "03 / TRAVEL PREFERENCES",
-                    elem_classes=["tm-section-title"],
-                )
-
+            with gr.Column(scale=1, min_width=310, elem_classes=["tm-panel", "tm-form-panel"]):
+                gr.Markdown("### 规划你的旅行\n填写基本信息，再选择你的偏好。", elem_classes=["tm-panel-heading"])
+                gr.Markdown("01　目的地与日期", elem_classes=["tm-section-title"])
+                country = gr.Textbox(value="China", label="国家 / 地区", elem_classes=["tm-field"])
+                city = gr.Textbox(value="杭州", label="目的地城市", elem_classes=["tm-field"])
+                start_date = gr.Textbox(value=date.today().isoformat(), label="出发日期（YYYY-MM-DD）", elem_classes=["tm-field"])
+                days = gr.Slider(1, 5, value=2, step=1, label="旅行天数", elem_classes=["tm-field"])
+                gr.Markdown("02　预算与同行人", elem_classes=["tm-section-title"])
+                with gr.Row():
+                    budget = gr.Slider(300, 8000, value=1500, step=100, label="总预算", elem_classes=["tm-field"], scale=3)
+                    currency = gr.Dropdown(["CNY", "JPY", "USD", "EUR", "GBP"], value="CNY", label="币种", elem_classes=["tm-field"], scale=1)
+                with gr.Row():
+                    age_group = gr.Dropdown(["<18", "18-25", "26-40", "41-60", "60+"], value="18-25", label="年龄段", elem_classes=["tm-field"])
+                    travel_group = gr.Dropdown([("独自", "solo"), ("情侣", "couple"), ("朋友", "friends"), ("家庭", "family"), ("父母", "parents")], value="couple", label="同行人群", elem_classes=["tm-field"])
+                gr.Markdown("03　旅行偏好", elem_classes=["tm-section-title"])
                 interests = gr.CheckboxGroup(
-                    INTERESTS,
-                    value=["photography", "food", "culture"],
-                    label="Interests",
-                    elem_classes=["tm-field"],
-                )
-
-                pace = gr.Radio(
-                    ["relaxed", "normal", "intensive"],
-                    value="relaxed",
-                    label="Travel pace",
-                    elem_classes=["tm-field"],
-                )
-
-                transport = gr.Radio(
-                    ["walking", "driving", "cycling", "transit"],
-                    value="walking",
-                    label="Transport preference",
-                    elem_classes=["tm-field"],
-                )
-
-                # Section 04: Personalization
-                gr.Markdown(
-                    "04 / PERSONALIZATION",
-                    elem_classes=["tm-section-title"],
-                )
-
-                travel_history = gr.Textbox(
-                    value="",
-                    lines=3,
-                    label="Previously visited / liked places",
-                    placeholder="e.g. 故宫, 苏州博物馆, 西安城墙",
-                    elem_classes=["tm-field"],
-                )
-
-                notes = gr.Textbox(
-                    value="avoid_crowds,prefer_night_view",
-                    lines=2,
-                    label="Special preferences",
-                    placeholder="Enter preferences separated by commas",
-                    elem_classes=["tm-field"],
-                )
-
-                with gr.Accordion("食宿与跨城交通", open=True):
+                    [(label, value) for label, value in zip(["摄影", "美食", "文化", "历史", "自然", "博物馆", "建筑", "夜景", "购物"], INTERESTS)],
+                    value=["photography", "food", "culture"], label="感兴趣的体验", elem_classes=["tm-field"])
+                pace = gr.Radio([("轻松", "relaxed"), ("适中", "normal"), ("紧凑", "intensive")], value="relaxed", label="出游节奏", elem_classes=["tm-field"])
+                transport = gr.Radio([("步行", "walking"), ("驾车", "driving"), ("骑行", "cycling"), ("公共交通", "transit")], value="walking", label="市内交通", elem_classes=["tm-field"])
+                with gr.Accordion("食宿与跨城交通", open=True, elem_classes=["tm-accordion"]):
                     include_essentials = gr.Checkbox(value=True, label="纳入餐饮、住宿和交通总预算")
                     origin_city = gr.Textbox(value="上海", label="出发城市（留空表示已在目的地）")
-                    party_size = gr.Number(value=2, precision=0, minimum=1, maximum=20, label="出行人数（预算为全部人数合计）")
-                    rooms = gr.Number(value=1, precision=0, minimum=1, maximum=20, label="每晚房间数（请自行确认入住人数限制）")
-                    intercity_mode = gr.Dropdown([("自动", "auto"),("火车", "train"),("飞机", "flight")], value="train", label="跨城方式")
+                    with gr.Row():
+                        party_size = gr.Number(value=2, precision=0, minimum=1, maximum=20, label="出行人数")
+                        rooms = gr.Number(value=1, precision=0, minimum=1, maximum=20, label="每晚房间数")
+                    intercity_mode = gr.Dropdown([("自动", "auto"), ("火车", "train"), ("飞机", "flight")], value="train", label="跨城方式")
                     return_trip = gr.Checkbox(value=True, label="安排返回出发城市的班次")
-                    gr.Markdown("酒店、餐饮和班次为静态快照；市内交通费为估算，不执行预订。")
+                    gr.Markdown("预算为全部人数合计；食宿与班次为静态快照，市内交通费为估算，不执行预订。请自行确认入住人数限制。", elem_classes=["tm-helper-text"])
+                with gr.Accordion("更多个性化偏好", open=False, elem_classes=["tm-accordion"]):
+                    travel_history = gr.Textbox(value="", lines=3, label="曾经访问 / 喜欢的地点", placeholder="例如：故宫, 苏州博物馆, 西安城墙", elem_classes=["tm-field"])
+                    notes = gr.Textbox(value="avoid_crowds,prefer_night_view", lines=2, label="特殊偏好（逗号分隔）", elem_classes=["tm-field"])
+                submit = gr.Button("生成我的行程", variant="primary", elem_classes=["tm-primary-btn"])
 
-                # Main generation button
-                submit = gr.Button(
-                    "✦ Generate my itinerary",
-                    variant="primary",
-                    elem_classes=["tm-primary-btn"],
-                )
-
-                gr.Markdown(
-                    "Your preferences will be used to create a personalized "
-                    "travel plan.",
-                    elem_classes=["tm-helper-text"],
-                )
-
-            # -------------------------
-            # Right: Itinerary results
-            # -------------------------
-            with gr.Column(
-                scale=2,
-                min_width=420,
-                elem_classes=["tm-panel", "tm-results-panel"],
-            ):
-
+            with gr.Column(scale=2, min_width=390, elem_classes=["tm-results-panel"]):
                 with gr.Row(elem_classes=["tm-results-heading"]):
-
-                    gr.Markdown(
-                        "### Your itinerary\n"
-                        "Your personalized travel plan will appear here.",
-                        elem_classes=["tm-panel-heading"],
-                    )
-
-                    gr.Markdown(
-                        "AI POWERED",
-                        elem_classes=["tm-status-label"],
-                    )
-
-                # Itinerary text
-                output = gr.HTML(
-    value=(
-        '<div class="tm-empty-state">'
-        '<h3>Your journey starts here</h3>'
-        '<p>Enter your travel preferences and generate your '
-        'personalized itinerary.</p>'
-        '</div>'
-    ),
-    elem_classes=["tm-itinerary-output"],
-)
-
-                # POI image gallery
-                gallery = gr.Gallery(
-    label="Places in your itinerary",
-    columns=2,
-    object_fit="contain",
-    interactive=False,
-    format="jpeg",
-    visible=False,
-    elem_classes=["tm-gallery"],
-)
-
-                # Image attribution and notices
-                image_details = gr.Markdown(
-                    value=IMAGE_MAP_WARNING,
-                    elem_classes=["tm-image-details"],
-                )
-
-                # Advanced itinerary customization
-                with gr.Accordion(
-                    "Refine your itinerary",
-                    open=False,
-                    elem_classes=["tm-accordion"],
-                ):
-
-                    gr.Markdown(
-                        "Select POIs that you would like to exclude, "
-                        "then generate an updated itinerary."
-                    )
-
-                    excluded_pois = gr.CheckboxGroup(
-                        choices=[],
-                        value=[],
-                        label="Exclude candidate POIs",
-                        elem_classes=["tm-field"],
-                    )
-
-                    replan = gr.Button(
-                        "Update itinerary",
-                        variant="secondary",
-                        elem_classes=["tm-secondary-btn"],
-                    )
-
-        with gr.Column(elem_classes=["tm-panel"]):
-            gr.Markdown("### AI 行程建议", elem_classes=["tm-panel-heading"])
-            ai_button = gr.Button("生成 AI 行程建议", elem_classes=["tm-secondary-btn"])
-            ai_status = gr.Markdown(f"排序器：{service.personalization_status}", elem_classes=["tm-helper-text"])
-            ai_summary = gr.Markdown()
-
-    # =========================
-    # 4. Preserve original events
-    # =========================
+                    gr.Markdown("### 我的旅行计划\n每日活动、交通与费用，一目了然。", elem_classes=["tm-panel-heading"])
+                    gr.Markdown(f"排序器：{service.personalization_status}", elem_classes=["tm-status-label"])
+                with gr.Tabs():
+                    with gr.Tab("行程总览"):
+                        output = gr.HTML(value=(
+                            '<div class="tm-welcome"><div class="tm-welcome-symbol">✦</div>'
+                            '<h2>准备好探索了吗？</h2><p>填写左侧旅行信息，点击生成行程。</p>'
+                            '<div class="tm-welcome-grid"><div><strong>为你推荐</strong><span>兴趣、同行人群与历史偏好</span></div>'
+                            '<div><strong>合理安排</strong><span>时间、路程与预算约束</span></div>'
+                            '<div><strong>灵活调整</strong><span>排除景点并重新规划</span></div></div></div>'
+                        ), elem_classes=["tm-itinerary-output"])
+                    with gr.Tab("调整景点"):
+                        gr.Markdown("勾选不想去的候选景点，然后重新规划。")
+                        excluded_pois = gr.CheckboxGroup(choices=[], value=[], label="排除景点", elem_classes=["tm-field"])
+                        replan = gr.Button("更新行程", variant="secondary", elem_classes=["tm-secondary-btn"])
+                        gr.Markdown("更新后返回「行程总览」查看新结果。", elem_classes=["tm-helper-text"])
+                    with gr.Tab("景点图片与来源"):
+                        gallery = gr.Gallery(label="行程中的景点", columns=3, object_fit="cover", interactive=False, format="jpeg", elem_classes=["tm-gallery"])
+                        image_details = gr.Markdown(value=IMAGE_MAP_WARNING, elem_classes=["tm-image-details"])
+                    with gr.Tab("文字行程"):
+                        gr.Markdown("使用当前表单生成便于阅读的文字摘要。")
+                        ai_button = gr.Button("生成行程摘要", elem_classes=["tm-secondary-btn"])
+                        ai_status = gr.Markdown(f"排序器：{service.personalization_status}", elem_classes=["tm-helper-text"])
+                        ai_summary = gr.Markdown()
+                gr.Markdown("可用目的地：" + ", ".join(service.available_cities), elem_classes=["tm-helper-text"])
     profile_inputs = [
         country,
         city,
@@ -782,8 +576,6 @@ create smarter itineraries, and enjoy every journey.
     )
 
 
-# =========================
-# 5. Launch the application
-# =========================
+
 if __name__ == "__main__":
-    demo.launch(theme=gr.themes.Base(), css_paths=[PROJECT_ROOT / "styles" / "tripmind.css"])
+    demo.launch(theme=gr.themes.Base(), css_paths=[UI_CSS])
