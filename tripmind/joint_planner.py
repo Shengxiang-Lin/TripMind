@@ -135,17 +135,19 @@ class UnifiedTripPlanner:
             if not result.grounded:estimated=True
             return result
         def total():return sum(costs.values())
+        from .map_view import venue_location
         days=[];remaining=list(ranked);all_intercity=[];used_restaurants=Counter()
         for day_index,(start,hard_end,slots) in enumerate(presence,1):
             current=start;previous=hotel if hotel and day_index>1 else inbound_terminal if day_index==1 else None
             end_anchor=outbound_terminal if day_index==p.days and outgoing else hotel
             events=[];items=[];category_counts=Counter();distance=0.;travel_time=0
             initial_total=total();night_cost=hotel.ticket_price*p.rooms if hotel and day_index<p.days else 0
-            def append_event(kind,name,begin,end,cost=0,route=None,source=SOURCE,**extra):
+            def append_event(kind,name,begin,end,cost=0,route=None,source=SOURCE,venue=None,**extra):
                 nonlocal distance,travel_time
                 if route:distance+=route.distance_km;travel_time+=route.duration_min
                 e=dict(kind=kind,name=name,start_min=begin,end_min=end,cost=round(cost,2),
-                    travel_from_previous=vars(route) if route else None,local_transport_cost=self.fare(route,p),source=source,**extra)
+                    travel_from_previous=vars(route) if route else None,local_transport_cost=self.fare(route,p),source=source,
+                    location=venue_location(venue),route_origin=venue_location(previous) if route else None,**extra)
                 events.append(e);return e
             if incoming and day_index==1:
                 t=dict(incoming,day=1,cost=round(incoming['cost_per_person']*p.party_size,2),direction='outbound')
@@ -153,9 +155,9 @@ class UnifiedTripPlanner:
                 boarding=120 if incoming['mode']=='flight' else 45
                 append_event('boarding_buffer','出发站候车/值机安检',max(0,t['departure_min']-boarding),t['departure_min'],source='planning_buffer')
                 append_event('intercity',t['service_id']+' '+t['origin']+' → '+t['destination'],t['departure_min'],t['arrival_min'],t['cost'],details=t)
-                append_event('arrival_buffer','到站/落地接驳准备',t['arrival_min'],start,source='planning_buffer')
+                append_event('arrival_buffer','到站/落地接驳准备',t['arrival_min'],start,source='planning_buffer',venue=inbound_terminal)
             if hotel and day_index==p.days and day_index>1:
-                append_event('checkout','退房：'+hotel.name,current,current+15,source='assumed_checkout_before_12:00');current+=15
+                append_event('checkout','退房：'+hotel.name,current,current+15,source='assumed_checkout_before_12:00',venue=hotel);current+=15
             def fits_return(location,end):
                 if end_anchor is None:return end<=hard_end,0
                 try:return_leg=leg(location,end_anchor)
@@ -185,7 +187,7 @@ class UnifiedTripPlanner:
                     if len(category_counts)==1:choice=next((x for x in feasible if x[1].poi.category not in category_counts),choice)
                     _,candidate,r,begin,end,ticket,local=choice;v=candidate.poi
                     items.append(ScheduleItem(v,begin,end,candidate.score,r,candidate.reasons))
-                    append_event('attraction',v.name,begin,end,ticket,r,poi_id=v.poi_id,unit_price=v.ticket_price,quantity=p.party_size,score=candidate.score)
+                    append_event('attraction',v.name,begin,end,ticket,r,venue=v,poi_id=v.poi_id,unit_price=v.ticket_price,quantity=p.party_size,score=candidate.score)
                     costs['tickets']+=ticket;costs['local_transport']+=local
                     current=end+15;previous=v;category_counts[v.category]+=1;remaining.remove(candidate)
             for meal,window_start,window_end,duration in slots:
@@ -204,7 +206,7 @@ class UnifiedTripPlanner:
                     options.append((utility,v,r,begin,end,price,local))
                 if not options:raise ValueError('没有同时满足营业时间、接驳和预算的'+{'breakfast':'早餐','lunch':'午餐','dinner':'晚餐'}[meal])
                 _,v,r,begin,end,price,local=min(options,key=lambda x:x[0])
-                append_event('meal',v.name,begin,end,price,r,meal=meal,unit_price=v.ticket_price,quantity=p.party_size,
+                append_event('meal',v.name,begin,end,price,r,venue=v,meal=meal,unit_price=v.ticket_price,quantity=p.party_size,
                     cuisine=v.source_metadata['source_payload'].get('cuisine',''),recommended_food=v.source_metadata['source_payload'].get('recommendedfood',''))
                 costs['meals']+=price;costs['local_transport']+=local;remaining_meals-=1;used_restaurants[v.poi_id]+=1
                 current=end+10;previous=v
@@ -215,13 +217,13 @@ class UnifiedTripPlanner:
                 if arrival+(20 if hotel and day_index<p.days else 0)>hard_end or total()+local>p.budget:raise ValueError('酒店或车站接驳超出时间/预算')
                 costs['local_transport']+=local
                 if day_index==p.days and outgoing:
-                    append_event('terminal_transfer','前往 '+end_anchor.name,current,arrival,0,r,source='routing')
+                    append_event('terminal_transfer','前往 '+end_anchor.name,current,arrival,0,r,source='routing',venue=end_anchor)
                     append_event('boarding_buffer','候车/值机安检',arrival,outgoing['departure_min'],source='planning_buffer')
                     t=dict(outgoing,day=day_index,cost=round(outgoing['cost_per_person']*p.party_size,2),direction='return')
                     all_intercity.append(t)
                     append_event('intercity',t['service_id']+' '+t['origin']+' → '+t['destination'],t['departure_min'],t['arrival_min'],t['cost'],details=t)
                 elif day_index<p.days:
-                    append_event('hotel_checkin' if day_index==1 else 'hotel_return',hotel.name,arrival,arrival+20,night_cost,r,
+                    append_event('hotel_checkin' if day_index==1 else 'hotel_return',hotel.name,arrival,arrival+20,night_cost,r,venue=hotel,
                         unit_price=hotel.ticket_price,quantity=p.rooms,source=SOURCE)
             if not items:raise ValueError('当日食宿交通占用了全部可游玩时间')
             event_cost=sum(e['cost'] for e in events)
