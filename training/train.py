@@ -326,11 +326,14 @@ def evaluate(
     return {"overall": validation_metrics(overall), "per_source": per_source}
 
 
-def validation_metrics(counts: Counter) -> dict[str, float]:
+def validation_metrics(counts: Counter) -> dict[str, Any]:
     contexts, pairs = counts["contexts"], counts["pairs"]
     return {
         "contexts": contexts,
         "pairs": pairs,
+        "candidate_count": int(pairs/contexts)+1 if contexts else 0,
+        "sampled_ndcg_cutoff": int(pairs/contexts)+1 if contexts else 0,
+        "tie_policy": "conservative_positive_last",
         "pairwise_accuracy": counts["wins"] / pairs if pairs else 0.0,
         "sampled_hit_at_1": counts["hits"] / contexts if contexts else 0.0,
         "sampled_mrr": counts["rr"] / contexts if contexts else 0.0,
@@ -422,7 +425,7 @@ def main() -> None:
     requested_profile_dropout=args.profile_dropout
     args.profile_dropout=args.profile_dropout if args.profile_dropout is not None else float(pref.get("profile_dropout", .25))
     requested_selection_metric=args.selection_metric
-    args.selection_metric=args.selection_metric or "pairwise_accuracy"
+    args.selection_metric=args.selection_metric or pref.get("selection_metric", "sampled_ndcg")
     train_quota = args.max_train_contexts_per_source
     validation_quota = args.max_validation_contexts_per_source
     if args.max_train_contexts is not None and train_quota is not None:

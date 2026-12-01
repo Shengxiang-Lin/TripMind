@@ -26,3 +26,6 @@ transformers==5.22.1
 accelerate>=1.11,<2
 safetensors>=0.6,<1
 peft==0.18.1
+
+# Experiment report figures
+matplotlib==3.11.2

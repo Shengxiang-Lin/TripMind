@@ -122,3 +122,35 @@ python -m training.train --device cuda:1 --output models/runs/preference-new \
 旧脚本、旧权重和旧实验数据在服务器项目外归档；详情见 `docs/MAINTENANCE.md`。不再维护带 v2/v3 等版本后缀的执行入口。
 
 票价、餐厅、酒店和班次来自静态快照，实时 API 不能保证余房余票；本系统不执行预订。市内交通费用含估算。类别模型不能区分同一类别内不同景点，具体景点还结合距离、标签、价格与可达性排序。
+
+## 实验报告与训练消融
+
+本次报告实验使用独立目录，不替换线上模型。三组为完整输入、训练/验证/测试全程去历史、全程去画像；每轮1152个上下文、3轮、seed=42，数据划分和其余配置保持一致。
+
+```bash
+# 查看现有实验状态、训练进度
+cat reports/experiments/controlled/status.json
+tail -f reports/experiments/controlled/full-train.log
+
+# 训练完成后可重新生成评估与图表；已有评估缓存会复用
+python -m evaluation.report_experiments
+```
+
+输出在 `reports/experiments/controlled/`：`REPORT.md`、`protocol.json`、`results.csv`、`training_curves.csv`、`batch_training_curves.csv`、每组完整结果和 `figures/*.png/pdf`。已有同名协议时训练调度器拒绝覆盖；保存的训练参数可在新输出目录复现。用户bootstrap区间不替代多随机种子实验。固定测试此前已使用，本次结果属于复现。
+
+## 20候选与Top-K指标
+
+原实验为1正例+4负例，其旧ndcg对应NDCG@5。完整Top-K指标见 `reports/experiments/controlled/METRICS.md`。
+
+新版本为1正例+19个不同可读类别的采样负例，保留相同上下文和用户划分，并另建嵌套5候选对照；结果见 `reports/experiments/wider_candidates/REPORT.md`。这些模型仍按4负例训练，20候选结果是扩展评估，不能称为19负例训练实验。
+
+```bash
+python -m training.build_wider_candidates
+python -m evaluation.wider_candidates
+
+# 单独研究19负例训练时，使用新实验输出；需要重新训练，开销更大
+python -m training.train --data-root data/processed/preference_20_candidates \
+  --output models/runs/preference-19neg --device cuda:1
+```
+
+正式测试报告提供采样HR@1/3/5/10、NDCG@1/3/5/10、MRR@5。单正例下NDCG@1=HR@1；20候选中HR@5已不再恒为1。训练期间legacy sampled_ndcg按完整候选列表计算，5候选对应@5、20候选对应@20，并在验证输出中记录cutoff；它的保守并列规则与正式报告的并列位置期望不同。

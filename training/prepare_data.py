@@ -40,7 +40,8 @@ def verify_dataset(root):
             row = json.loads(line); split = row['split']
             users[split].add(row['user_key']); counts[split] += 1
             categories = [x['category'] for x in [row['positive_candidate'], *row['negative_candidates']]]
-            if len(categories) != 5: raise ValueError('Expected four negative candidates')
+            if len(categories) != int(manifest.get('split_negatives_per_positive',{}).get(split,manifest.get('negatives_per_positive',4)))+1:
+                raise ValueError('Candidate count differs from manifest')
             positive_id = row['positive_candidate']['category_id']
             if any(c['category_id'] == positive_id for c in row['negative_candidates']):
                 raise ValueError('Frozen negatives must use different upstream category IDs')

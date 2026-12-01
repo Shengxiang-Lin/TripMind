@@ -25,6 +25,9 @@ def predict(rows, checkpoint, device, batch_size):
     torch.backends.cuda.enable_cudnn_sdp(False)
     scorer = PreferenceScorer(checkpoint, device=device, batch_size=batch_size)
     scores = {}
+    counts = {1 + len(r['negative_candidates']) for r in rows}
+    if len(counts) != 1: raise ValueError('Expected a uniform candidate count')
+    candidate_count = counts.pop()
     for view in ['full', 'no_history', 'shuffled_history']:
         records = shuffled_rows(rows) if view == 'shuffled_history' else rows
         prompts = [build_record_prompt(row, candidate, no_history=view == 'no_history',
@@ -35,7 +38,7 @@ def predict(rows, checkpoint, device, batch_size):
         for start in tqdm(range(0, len(unique), batch_size), desc=checkpoint.name+' '+view, unit='batch'):
             values.extend(scorer.score_prompts(unique[start:start+batch_size]))
         lookup = dict(zip(unique, values))
-        scores[view] = np.asarray([lookup[prompt] for prompt in prompts]).reshape(len(rows), 5).tolist()
+        scores[view] = np.asarray([lookup[prompt] for prompt in prompts]).reshape(len(rows), candidate_count).tolist()
     del scorer
     torch.cuda.empty_cache()
     return scores
