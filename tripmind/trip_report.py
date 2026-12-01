@@ -35,35 +35,89 @@ def joint_markdown(itinerary):
             if url.startswith('https://'):lines.append(f'- {x.get("title","")}：{url}')
     return '\n'.join(lines)
 
-def joint_html(itinerary):
-    escape=lambda value:html.escape(str(value),quote=True)
-    p=itinerary.profile
-    parts=['<div class="tm-joint-itinerary">',f'<h2>{escape(p.origin_city+" → " if p.origin_city else "")}{escape(p.city)} · {p.days}天完整行程</h2>',
-        f'<p>{p.party_size}人 · {p.rooms}间房 · 排序器：<strong>{escape(itinerary.personalization_status)}</strong></p>',
-        f'<p>总预算 ¥{p.budget:.2f} · 计划总支出 <strong>¥{itinerary.total_estimated_cost:.2f}</strong></p>',
-        '<table style="width:100%;text-align:left"><tr><th>费用项</th><th>全部人数合计</th></tr>']
-    for key,value in itinerary.cost_breakdown.items():parts.append(f'<tr><td>{LABELS[key]}</td><td>¥{value:.2f}</td></tr>')
-    parts.append('</table>')
+def joint_html(itinerary, image_for_poi=None):
+    """Render joint plans with the same visual language as attraction-only plans.
+
+    The optional image callback keeps the report module independent of the UI.
+    All prices and transport provenance still come from the structured plan.
+    """
+    escape = lambda value: html.escape(str(value), quote=True)
+    p = itinerary.profile
+    title = (p.origin_city + " → " if p.origin_city else "") + p.city
+    total = itinerary.total_estimated_cost
+    remaining = p.budget - total
+    used = max(0, min(100, 100 * total / p.budget)) if p.budget > 0 else 0
+    places = sum(len(day.items) for day in itinerary.days)
+    parts = [
+        '<div class="tm-itinerary tm-joint-itinerary">',
+        '<header class="tm-itinerary-hero">',
+        f'<div class="tm-itinerary-eyebrow">完整行程 · <span class="tm-ranker-badge">{escape(itinerary.personalization_status)}</span></div>',
+        f'<h2>{escape(title)} · {p.days} 天</h2>',
+        f'<p>{p.party_size} 人 · {p.rooms} 间房 · {escape(p.start_date or "日期未指定")}</p></header>',
+        '<div class="tm-itinerary-stats">',
+        f'<div class="tm-stat"><span>计划总支出</span><strong>¥{total:,.2f}</strong></div>',
+        f'<div class="tm-stat"><span>剩余预算</span><strong>¥{remaining:,.2f}</strong></div>',
+        f'<div class="tm-stat"><span>游览景点</span><strong>{places}</strong></div>',
+        f'<div class="tm-stat"><span>旅行天数</span><strong>{len(itinerary.days)}</strong></div></div>',
+        '<section class="tm-budget-card"><div class="tm-card-header"><h3>费用概览</h3>'
+        f'<span>总预算 ¥{p.budget:,.2f} · 全部人数合计</span></div>',
+        f'<div class="tm-budget-track" role="progressbar" aria-label="预算使用率" aria-valuenow="{used:.1f}" aria-valuemin="0" aria-valuemax="100"><div style="width:{used:.1f}%"></div></div>',
+        f'<div class="tm-budget-note">预算使用率 {used:.1f}%</div><div class="tm-cost-grid">',
+    ]
+    for key, value in itinerary.cost_breakdown.items():
+        parts.append(f'<div class="tm-cost-cell"><span>{escape(LABELS.get(key, key))}</span><strong>¥{value:,.2f}</strong></div>')
+    parts.append('</div></section>')
     if itinerary.accommodation:
-        h=itinerary.accommodation
-        parts.append(f'<p><strong>住宿：{escape(h["name"])}</strong><br>{h["rooms"]}间 × {h["nights"]}晚 × ¥{h["price_per_room_night"]:.2f}</p>')
+        h = itinerary.accommodation
+        parts.append(
+            '<section class="tm-stay-card"><div class="tm-kicker">住宿 · 静态数据</div>'
+            f'<h3>{escape(h["name"])}</h3><p>{h["rooms"]} 间 × {h["nights"]} 晚 × ¥{h["price_per_room_night"]:.2f}</p></section>'
+        )
+    parts.append('<div class="tm-friendly-notice">酒店、餐饮与城际班次来自静态快照；市内交通费用为估算。请在出行前核实，不执行实时预订。</div>')
     for day in itinerary.days:
-        parts.append(f'<h3>第{day.day}天</h3>')
+        parts.append(f'<section class="tm-day-card"><div class="tm-day-heading"><span class="tm-day-number">DAY {day.day:02d}</span><span class="tm-day-label">第 {day.day} 天</span></div><div class="tm-timeline">')
+        by_id = {item.poi.poi_id: item for item in day.items}
         for event in day.activities:
-            r=event.get('travel_from_previous')
-            if r:parts.append(f'<p style="color:#64748b">接驳：{escape(r["origin"])} → {escape(r["destination"])} · {r["duration_min"]}分钟 / {r["distance_km"]:.1f}km · {"路网查询" if r["grounded"] else "估算"} · 接驳费用估算 ¥{event.get("local_transport_cost",0):.2f}</p>')
-            kind=MEALS.get(event.get('meal'),KINDS.get(event['kind'],event['kind']))
-            parts.append(f'<div style="border-left:3px solid #60a5fa;padding:8px 14px;margin:8px 0"><small>{clock(event["start_min"])}–{clock(event["end_min"])}</small><br><strong>{kind} · {escape(event["name"])}</strong> · ¥{event["cost"]:.2f}</div>')
+            r = event.get("travel_from_previous")
+            if r:
+                parts.append(
+                    '<div class="tm-route-info">'
+                    f'<span>{escape(r["origin"])} → {escape(r["destination"])}</span>'
+                    f'<span>{r["duration_min"]} 分钟 · {r["distance_km"]:.1f} km</span>'
+                    f'<span>{"路网查询" if r["grounded"] else "估算"} · ¥{event.get("local_transport_cost", 0):.2f}（估算）</span></div>'
+                )
+            kind = MEALS.get(event.get("meal"), KINDS.get(event["kind"], event["kind"]))
+            item = by_id.get(event.get("poi_id")) if event["kind"] == "attraction" else None
+            image = image_for_poi(item.poi) if item and image_for_poi else ""
+            style = "attraction" if item else "meal" if event["kind"] == "meal" else "transport" if event["kind"] in {"intercity", "terminal_transfer", "arrival_buffer", "boarding_buffer"} else "stay"
+            parts.extend([
+                '<div class="tm-timeline-item"><div class="tm-timeline-marker"><span></span></div>',
+                f'<article class="tm-event-card tm-event-{style}"><div class="tm-event-body">',
+                f'<div class="tm-event-top"><span class="tm-event-time">{clock(event["start_min"])}–{clock(event["end_min"])}</span><span class="tm-event-kind">{escape(kind)}</span></div>',
+                f'<h4><strong>{escape(kind)} · {escape(event["name"])}</strong></h4>',
+            ])
+            if item:
+                if item.poi.description:
+                    parts.append(f'<p class="tm-event-description">{escape(item.poi.description)}</p>')
+                parts.append(f'<div class="tm-event-meta"><span>偏好 {item.score:.2f}</span><strong>¥{event["cost"]:.2f}</strong></div>')
+            else:
+                parts.append(f'<div class="tm-event-meta"><strong>¥{event["cost"]:.2f}</strong></div>')
+            parts.append('</div>')
+            if image:
+                parts.append(f'<img class="tm-event-image" src="{escape(image)}" alt="{escape(event["name"])}" loading="lazy">')
+            parts.append('</article></div>')
+        parts.append(f'</div><div class="tm-day-summary">当日市内交通 · {day.travel_distance_km:.1f} km · {day.travel_duration_min} 分钟</div></section>')
     if itinerary.realtime_signals:
-        parts.append('<h3>实时信息</h3><ul>')
-        for x in itinerary.realtime_signals:parts.append(f'<li>{escape(x.subject)}：{escape(x.summary)}</li>')
-        parts.append('</ul>')
-    parts.append('<details><summary>价格来源与规划说明</summary><ul>')
+        parts.append('<section class="tm-info-card"><h3>实时信息</h3><ul>')
+        parts.extend(f'<li>{escape(x.subject)}：{escape(x.summary)}</li>' for x in itinerary.realtime_signals)
+        parts.append('</ul></section>')
+    parts.append('<details class="tm-info-card"><summary>价格来源与规划说明</summary><ul>')
     parts.extend(f'<li>{escape(x)}</li>' for x in itinerary.warnings)
     parts.append('</ul></details>')
-    seen=set()
+    seen = set()
     for source in itinerary.knowledge_sources:
-        url=source.get('source','')
-        if url.startswith('https://') and url not in seen:
-            seen.add(url);parts.append(f'<p><a href="{escape(url)}" target="_blank" rel="noopener noreferrer">{escape(source.get("title","Wikivoyage"))}</a></p>')
-    return ''.join(parts)+'</div>'
+        url = source.get("source", "")
+        if url.startswith("https://") and url not in seen:
+            seen.add(url)
+            parts.append(f'<p class="tm-source-link"><a href="{escape(url)}" target="_blank" rel="noopener noreferrer">{escape(source.get("title", "Wikivoyage"))}</a></p>')
+    return "".join(parts) + "</div>"
