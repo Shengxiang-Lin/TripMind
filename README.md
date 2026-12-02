@@ -1,174 +1,258 @@
 # TripMind
 
-单目的地的个性化旅行规划：历史偏好排序 → 景点候选 → 景点、餐饮、酒店与直达往返交通联合排程 → 路线与实时信息补充 → Gradio 页面。总预算按全部人数核算，住宿按房间数和晚数核算。
+TripMind is a personalized travel-planning research system. It combines a learned category-preference scorer with constrained itinerary construction, local travel knowledge, route estimation, and optional external information services. The planner covers attractions, restaurants, accommodation, and direct intercity transport for a single destination.
 
-当前已训练并部署 Qwen2.5-0.5B-Instruct 的 rank-8 LoRA 偏好排序模型，约 440 万可训练参数。模型给候选类别打分，时间、费用及营业时间约束由规划器处理。结果与适用范围见 [docs/RESULTS.md](docs/RESULTS.md)。
+The maintained training protocol uses **one positive and nineteen sampled negatives per context**. All training, validation, test, and input-ablation datasets contain twenty candidates. The implementation, default model, and reported results follow this protocol.
 
-## 服务器直接运行
+## System architecture
 
-服务器：`lsx@10.130.138.34`，项目：`/home/lsx/code/TripMind`。
+1. **Travel-data preparation** normalizes ChinaTravel and ChinaTravel-Sandbox records, cleans Chinese and English Wikivoyage articles, and builds a local sparse retrieval index.
+2. **Preference-data preparation** converts GenUP next-POI supervision into fixed, source-user-disjoint category-ranking contexts.
+3. **Preference learning** adapts Qwen2.5-0.5B-Instruct with rank-8 LoRA and a scalar scoring head using pairwise logistic loss.
+4. **Itinerary construction** combines preference scores with opening hours, duration, transport, accommodation, meal, and budget constraints. Costs account for the travel party; accommodation accounts for rooms and nights.
+5. **Application delivery** exposes the workflow through Gradio. DashScope and OpenRouteService can supplement local planning when configured.
+
+The scorer receives profile text, historical categories, and candidate category semantics. It does not distinguish individual POIs sharing a category. Feasibility constraints are handled by the planner. Direct trains and flights, including an optional return journey, are supported; multi-destination tours and connecting services are outside the current implementation.
+
+## Run the existing server installation
+
+The maintained installation is located at `/home/lsx/code/TripMind` on `lsx@10.130.138.34`. Raw data, processed bundles, the public backbone, and trained adapters are already available there.
 
 ```bash
 cd /home/lsx/code/TripMind
 source /home/lsx/miniconda3/etc/profile.d/conda.sh
 conda activate tripmind
-
-# 前台启动；当前 GPU 被其他任务占用时使用 CPU
-python -m scripts.run --device cpu --port 7861
+.venv/bin/python -m scripts.run --device cpu --port 7861
 ```
 
-已有 `.venv`、原始数据、处理结果、基座和训练权重，不需要重新安装、下载或训练。Python 入口会自动切换到项目 `.venv`，其 PyTorch 为 2.9.1+cu128；不会修改其他 conda 环境。
+Use an available CUDA device for faster scoring, for example `--device cuda:0`. Check GPU occupancy before starting a training or inference process.
 
-后台运行与管理：
+To run and manage the application in the background:
 
 ```bash
-python -m scripts.run --background --device cpu --port 7861
-python -m scripts.run --status
+.venv/bin/python -m scripts.run --background --device cpu --port 7861
+.venv/bin/python -m scripts.run --status
 tail -f logs/app.log
-python -m scripts.run --stop
-
-# GPU 空闲后可停止再切换；不要与 CPU 服务重复占用端口
-python -m scripts.run --background --device cuda:1 --port 7861
+.venv/bin/python -m scripts.run --stop
 ```
 
-页面只监听服务器回环地址。在本机另开终端：
+The application listens on the server loopback interface. From a separate terminal on the client computer, establish a tunnel:
 
 ```bash
 ssh -N -L 7861:127.0.0.1:7861 lsx@10.130.138.34
 ```
 
-本机浏览器打开 `http://127.0.0.1:7861`。页面选择完整规划，填写目的地、出发地、人数、房间数、天数及总预算；历史可填写已知景点名或类别。支持直达列车/航班和可选返程，尚不支持多目的地及中转班次搜索。
+Open `http://127.0.0.1:7861` in the client browser. The active on-disk inference checkpoint is `models/preference/`, copied from `models/runs/current/full/best/`. Restart an existing application process after replacing its checkpoint.
 
-## 配置与验证
+## Installation and configuration
 
-密钥保存在 `configs/config.local.yaml`（已忽略，不提交）；配置优先级：环境变量 > 本地 YAML > 默认 YAML。保留现有 DashScope、ORS 和代理配置。偏好模型默认路径为 `models/preference`。
+The verified runtime uses Linux, Python 3.11, and PyTorch 2.9.1 with CUDA 12.8. A project-local `.venv` isolates the pinned runtime from other conda environments. Executable entry points also select this runtime automatically when it is present.
 
-```bash
-# 离线验证：单元测试、数据指纹/用户隔离、模型加载、历史敏感性、20 个完整行程和页面 HTTP 接口
-python -m evaluation.check --device cpu
-
-# 额外验证训练断点恢复；只训练微型夹具，不覆盖线上模型
-python -m evaluation.check --device cpu --resume-test
-
-# 额外调用已配置的 Qwen 和 ORS API，有少量 API 消耗
-python -m evaluation.check --device cpu --live
-```
-
-报告在 `reports/checks/summary.json`，各步骤日志在同目录。
-
-## 从原始数据重建
-
-现有服务器无需重复此段。新部署或缺文件时：
+For a new installation, activate a suitable Python environment and run:
 
 ```bash
-cd /home/lsx/code/TripMind
-conda activate tripmind
 bash scripts/setup.sh
-python -m scripts.download_data --source all --languages zh en
-python -m scripts.download_model
-python -m scripts.build_data --languages zh en
-python -m training.prepare_data
 ```
 
-下载包含 ChinaTravel、ChinaTravel-Sandbox、中英文 Wikivoyage、GenUP NYC/TKY/CA。HTTP 和 HF 下载有进度条。原始数据在 `data/raw/`；旅行数据在 `data/processed/production/`，构建验证成功后原子切换 `current.json`；偏好数据在 `data/processed/preference/`。默认偏好准备命令校验已有数据；不存在时按照 `configs/preference_split.json` 固定样本从原始数据重建，绝不覆盖已有划分。
+The setup script installs the pinned dependencies and checks CUDA. `TRIPMIND_GPU_INDEX` selects the GPU used by that check, for example `TRIPMIND_GPU_INDEX=0 bash scripts/setup.sh`.
 
-`download_model` 只下载公开基座，不会下载本项目训练出来的 LoRA。新机器须迁移 `models/preference/`，或按下面流程训练、评估并部署自己的权重。
+Default settings are in `configs/config.yaml`. Credentials and machine-specific settings belong in the ignored `configs/config.local.yaml`; use `configs/config.local.yaml.example` as a template for a new installation. Preserve an existing local configuration.
 
-## 训练、评估、部署
+Configuration precedence is process environment / `.env`, then local YAML, then default YAML. In particular, `DASHSCOPE_API_KEY` and `ORS_API_KEY` override YAML credentials when set. Unsetting an obsolete variable allows the YAML value to take effect. Optional provider and device overrides include `TRIPMIND_ROUTE_PROVIDER`, `TRIPMIND_REALTIME_PROVIDER`, and `TRIPMIND_PREFERENCE_DEVICE`.
 
-训练步骤见 [training/README.md](training/README.md)。下面使用新实验目录，线上模型保持在固定位置。
+## Download and prepare data
 
 ```bash
-# 先确认 GPU 有足够空闲显存；训练有 tqdm，周期保存 recovery-0/recovery-1
-nvidia-smi
-python -m training.prepare_data
-python -m training.train --device cuda:1 --output models/runs/preference-new
+.venv/bin/python -m scripts.download_data --source all --languages zh en
+.venv/bin/python -m scripts.download_model
+.venv/bin/python -m scripts.build_data --languages zh en
+.venv/bin/python -m training.prepare_data --ablations
+```
 
-# 验证集选模型后，再对固定测试集做一次同队列比较
-python -m evaluation.evaluate --checkpoint models/runs/preference-new/best \
-  --split validation --device cuda:1 --output reports/evaluations/preference-new/validation.json
-python -m evaluation.evaluate --checkpoint models/runs/preference-new/best \
-  --baseline models/preference --split test --device cuda:1 \
+| Source | Raw location | Purpose |
+|---|---|---|
+| ChinaTravel | `data/raw/chinatravel/` | Travel requests and source records |
+| ChinaTravel-Sandbox | `data/raw/chinatravel-sandbox/` | POIs, hotels, restaurants, and transport records |
+| Wikivoyage, Chinese and English | `data/raw/wikivoyage/{zh,en}/` | Local travel knowledge |
+| GenUP FourSquare NYC | `data/raw/genup-nyc/` | Preference supervision |
+| GenUP FourSquare Tokyo | `data/raw/genup-tky/` | Preference supervision |
+| GenUP Gowalla California | `data/raw/genup-ca/` | Preference supervision |
+
+Downloads display Hugging Face or byte-based tqdm progress. `download_model` retrieves the public Qwen backbone only; it does not retrieve the project-trained adapters. A new installation must transfer the maintained inference checkpoint or train and evaluate its own.
+
+Travel builds are versioned under `data/processed/production/runs/`; a successful build atomically updates `data/processed/production/current.json`. Preference preparation writes `data/processed/preference/` directly from the raw GenUP sources. It verifies existing shards instead of overwriting them. Frozen context IDs and expected shard hashes are recorded in `configs/preference_split.json`; incompatible raw revisions fail verification.
+
+The optional `--ablations` flag creates `data/processed/ablations/no_history/` and `data/processed/ablations/no_profile/`. Both retain the same twenty candidates and context identities as the full-input dataset.
+
+## Preference-learning protocol
+
+Each context contains the original next-POI category as the positive and nineteen distinct negative category texts. Negatives are sampled uniformly over eligible categories, then uniformly over unobserved POIs within the sampled category. Sampling excludes the user's full raw observed-POI union and the positive category. Candidate POI IDs are unique. Unobserved POIs are sampled alternatives, not verified dislikes.
+
+The fixed cohort contains 4,500 training, 900 validation, and 2,103 test contexts. Users are disjoint across splits within each source; the test cohort includes 400 source-scoped users. Profile text is compacted during preparation. Model prompts exclude dataset-local POI IDs and the answer label.
+
+| Parameter | Maintained value |
+|---|---:|
+| Backbone | Qwen2.5-0.5B-Instruct |
+| LoRA rank / trainable parameters | 8 / 4,400,001 |
+| Epochs / seed | 3 / 42 |
+| Maximum training contexts per source per epoch | 384 |
+| Maximum validation contexts per source | 128 |
+| Negatives / total candidates per context | 19 / 20 |
+| Pair micro-batch / gradient accumulation | 16 / 1 |
+| Learning rate / weight decay | 0.00005 / 0.01 |
+| Warmup ratio | 0.05 |
+| Maximum sequence length | 512 tokens |
+| History limit | 1,000 characters |
+| Profile dropout / history dropout | 0.25 / 0.10 |
+| Checkpoint selection | Validation Pairwise Accuracy |
+| Minimum selection improvement | 0.002 |
+| Early stopping | Disabled |
+
+Each selected context produces nineteen positive-negative pairs. The backbone is frozen; LoRA and the scoring head are trained. Gradient checkpointing is enabled and cuDNN scaled-dot-product attention is disabled for the verified training runtime. Training and validation display tqdm progress.
+
+### Train a single model
+
+Choose a new output directory for every experiment:
+
+```bash
+nvidia-smi
+.venv/bin/python -m training.prepare_data
+.venv/bin/python -m training.train \
+  --device cuda:0 --output models/runs/preference-new
+```
+
+`best/` contains the validation-selected checkpoint. `last/` contains the latest complete epoch. `recovery-0/` and `recovery-1/` alternate every 250 optimizer steps. Recovery checkpoints include optimizer, scheduler, random state, batch position, and running statistics. Use a checkpoint whose `progress.json` has `state_written: true`.
+
+```bash
+.venv/bin/python -m training.train \
+  --device cuda:0 --output models/runs/preference-new \
+  --resume-from models/runs/preference-new/last
+```
+
+Use the same data and training parameters when resuming; repeat any original command-line overrides. A completed run resumes without adding epochs. Start a separate experiment when changing the training protocol.
+
+### Train the three input ablations
+
+```bash
+.venv/bin/python -m scripts.train_experiments \
+  --output models/runs/ablation-new --devices cuda:0
+```
+
+The runner trains `full`, `no_history`, and `no_profile` with identical candidate pools and parameter defaults. A single device executes groups sequentially; multiple available devices can be supplied to `--devices`. The runner writes `experiment.json`, `status.json`, and one tqdm log per group.
+
+After interruption, use the same parameters with `--resume`. The runner adopts a matching live worker or selects the most recent complete recovery checkpoint:
+
+```bash
+.venv/bin/python -m scripts.train_experiments \
+  --output models/runs/ablation-new --devices cuda:0 --resume
+```
+
+For a functional smoke test, use a separate directory and a deliberately small budget:
+
+```bash
+.venv/bin/python -m scripts.train_experiments \
+  --output run/smoke-experiment --devices cuda:0 \
+  --epochs 1 --max-train-contexts-per-source 1 \
+  --max-validation-contexts-per-source 1 --max-length 128
+```
+
+These smoke-test weights are not experimental results.
+
+## Evaluation and reports
+
+Metrics are **HR@1/3/5/10**, **NDCG@1/3/5/10**, **MRR@5**, and pairwise accuracy. NDCG@1 equals HR@1 because each context has one positive. Final evaluation averages within each user, then within each source, and gives NYC, Tokyo, and California equal weight. Ties receive expected credit under uniform tie breaking. Paired comparisons use 5,000 source-stratified paired-user bootstrap samples.
+
+Training validation uses context-macro metrics and conservative positive-last ties for checkpoint selection. Its values therefore have a different aggregation and tie policy from the final report. The validation `sampled_ndcg` field explicitly records its cutoff as twenty; formal report fields always include their cutoff.
+
+Validate a new checkpoint before evaluating its fixed test cohort:
+
+```bash
+.venv/bin/python -m evaluation.evaluate \
+  --checkpoint models/runs/preference-new/best \
+  --split validation --device cuda:0 \
+  --output reports/evaluations/preference-new/validation.json
+
+.venv/bin/python -m evaluation.evaluate \
+  --checkpoint models/runs/preference-new/best \
+  --baseline models/preference --split test --device cuda:0 \
   --selection reports/evaluations/preference-new/validation.json \
   --output reports/evaluations/preference-new/test.json
-
-# 仅在比较达标后部署；把上一模型保存在项目外，再重启页面
-python -m scripts.activate --checkpoint models/runs/preference-new/best \
-  --evidence reports/evaluations/preference-new/test.json --restart --device cpu --port 7861
 ```
 
-训练目录非空时拒绝覆盖。中断后选择 `progress.json` 显示步数较大的完整恢复点（训练状态文件须存在），并保持其余训练参数不变：
+The default evaluation includes full input, removed history, removed profile, and shuffled history. Add `--views full` when only the primary ranking result is required. Existing evaluation output files are immutable; choose a new path for another run.
+
+Generate the maintained report without retraining:
 
 ```bash
-python -m training.train --device cuda:1 --output models/runs/preference-new \
-  --resume-from models/runs/preference-new/recovery-0
+.venv/bin/python -m evaluation.experiments \
+  --runs-dir models/runs/current --output reports/current --device cpu
 ```
 
-完整 epoch 的 `last/` 也可恢复。评估默认用验证集；新候选打开测试集前必须提供匹配的验证报告。部署门槛为相对当前模型的 nDCG 提升至少 0.005，且分来源、按用户配对 bootstrap 的 95% 区间下界大于 0。重复使用同一测试集属于复现，不能当作新的独立泛化证据；继续调参只看验证集。
+Verified prediction caches are reused. Model weights, model configuration, dataset manifest, and context order must match; mismatched caches are rejected. For a new three-group experiment, replace `--runs-dir` with its output directory and choose a new report directory. Missing predictions are computed on the requested device.
 
-## 维护目录
+The report contains English analysis, CSV metric tables, epoch and logged batch curves, Top-K plots, training ablations, confidence intervals, and inference perturbations. PNG and PDF figures are written to `figures/`. A shareable aggregate-only ZIP is created as `tripmind-report.zip` in the report directory's parent; prediction caches are excluded.
 
-| 位置 | 用途 |
-| --- | --- |
-| `app.py`, `styles/`, `assets/` | 页面 |
-| `tripmind/` | 排序、联合规划、路线、数据处理及服务 |
-| `scripts/` | 环境、下载、构建、启动、部署 |
-| `training/` | 固定样本准备与 LoRA 训练 |
-| `evaluation/`, `tests/` | 统一评估、链路验证与回归测试 |
-| `models/base/`, `models/preference/`, `models/runs/` | 基座、当前模型、新训练结果 |
-| `reports/reference/`, `reports/checks/` | 已有实验依据、当前验证报告 |
-| `logs/`, `run/`, `.venv/` | 服务日志、PID/临时状态、运行环境 |
+The maintained artifacts are:
 
-旧脚本、旧权重和旧实验数据在服务器项目外归档；详情见 `docs/MAINTENANCE.md`。不再维护带 v2/v3 等版本后缀的执行入口。
+- `reports/current/REPORT.md`: current English experimental report.
+- `reports/current/results.csv`: primary metrics for the three training groups.
+- `reports/current/figures/`: six figures, each in PNG and PDF format.
+- `reports/tripmind-report.zip`: report bundle.
+- `models/runs/current/{full,no_history,no_profile}/`: published training checkpoints and recovery state.
 
-票价、餐厅、酒店和班次来自静态快照，实时 API 不能保证余房余票；本系统不执行预订。市内交通费用含估算。类别模型不能区分同一类别内不同景点，具体景点还结合距离、标签、价格与可达性排序。
+### Maintained test results
 
-## 实验报告与训练消融
+| Training input | HR@1 | HR@3 | HR@5 | HR@10 | NDCG@3 | NDCG@5 | NDCG@10 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Full | 0.65007 | 0.85559 | 0.92174 | 0.97618 | 0.77191 | 0.79941 | 0.81712 |
+| Without history | 0.63115 | 0.84993 | 0.90750 | 0.96784 | 0.76116 | 0.78491 | 0.80459 |
+| Without profile | 0.50826 | 0.72080 | 0.81986 | 0.92688 | 0.63254 | 0.67350 | 0.70807 |
 
-本次报告实验使用独立目录，不替换线上模型。三组为完整输入、训练/验证/测试全程去历史、全程去画像；每轮1152个上下文、3轮、seed=42，数据划分和其余配置保持一致。
+All three checkpoints were selected at epoch 3. Full input improves NDCG@5 over training without history by 0.01450, with a paired-user 95% interval of [0.00324, 0.02575]. The corresponding profile contrast is 0.12590 [0.10980, 0.14223]. These intervals are not adjusted for multiple comparisons.
+
+These are single-seed results on a previously inspected fixed cohort. They establish performance within sampled category-ranking pools; they do not establish full-catalog recommendation quality or end-to-end travel satisfaction. User bootstrap intervals do not estimate training-seed variability. See [docs/RESULTS.md](docs/RESULTS.md) for interpretation and provenance.
+
+### Activate an evaluated checkpoint
+
+A candidate must pass the paired comparison against the currently active model: NDCG@5 improvement of at least 0.005 and a positive lower 95% confidence bound. The activation command verifies evidence identity, checks model loading, retains the previous checkpoint outside the project, and can restart the managed application:
 
 ```bash
-# 查看现有实验状态、训练进度
-cat reports/experiments/controlled/status.json
-tail -f reports/experiments/controlled/full-train.log
-
-# 训练完成后可重新生成评估与图表；已有评估缓存会复用
-python -m evaluation.report_experiments
+.venv/bin/python -m scripts.activate \
+  --checkpoint models/runs/preference-new/best \
+  --evidence reports/evaluations/preference-new/test.json \
+  --restart --device cpu --port 7861
 ```
 
-输出在 `reports/experiments/controlled/`：`REPORT.md`、`protocol.json`、`results.csv`、`training_curves.csv`、`batch_training_curves.csv`、每组完整结果和 `figures/*.png/pdf`。已有同名协议时训练调度器拒绝覆盖；保存的训练参数可在新输出目录复现。用户bootstrap区间不替代多随机种子实验。固定测试此前已使用，本次结果属于复现。
-
-## 20候选与Top-K指标
-
-原实验为1正例+4负例，其旧ndcg对应NDCG@5。完整Top-K指标见 `reports/experiments/controlled/METRICS.md`。
-
-新版本为1正例+19个不同可读类别的采样负例，保留相同上下文和用户划分，并另建嵌套5候选对照；结果见 `reports/experiments/wider_candidates/REPORT.md`。这些模型仍按4负例训练，20候选结果是扩展评估，不能称为19负例训练实验。
+## Verification
 
 ```bash
-python -m training.build_wider_candidates
-python -m evaluation.wider_candidates
+# Offline data, model, history sensitivity, itinerary, and HTTP interface checks
+.venv/bin/python -m evaluation.check --device cpu
 
-# 单独研究19负例训练时，使用新实验输出；需要重新训练，开销更大
-python -m training.train --data-root data/processed/preference_20_candidates \
-  --output models/runs/preference-19neg --device cuda:1
+# Compare uninterrupted and intra-epoch resumed nineteen-negative training
+.venv/bin/python -m evaluation.check_resume --device cuda:0
+
+# Optional: also exercise the configured external APIs
+.venv/bin/python -m evaluation.check --device cpu --live
 ```
 
-正式测试报告提供采样HR@1/3/5/10、NDCG@1/3/5/10、MRR@5。单正例下NDCG@1=HR@1；20候选中HR@5已不再恒为1。训练期间legacy sampled_ndcg按完整候选列表计算，5候选对应@5、20候选对应@20，并在验证输出中记录cutoff；它的保守并列规则与正式报告的并列位置期望不同。
+Check results and logs are written to `reports/checks/`. The optional live check consumes the configured API services. The offline check selects local providers.
 
+## Repository layout
 
-### Interactive itinerary map
+| Path | Responsibility |
+|---|---|
+| `app.py`, `styles/`, `assets/` | Gradio interface and presentation assets |
+| `tripmind/` | Planner, providers, retrieval, preference scoring, and data processing |
+| `training/prepare_data.py` | Direct nineteen-negative dataset preparation and identity validation |
+| `training/train.py` | Pairwise LoRA training and recovery |
+| `scripts/train_experiments.py` | Resumable three-group experiment runner |
+| `evaluation/evaluate.py` | Checkpoint evaluation and paired comparison |
+| `evaluation/experiments.py`, `evaluation/report.py` | Experiment metrics, figures, and English report |
+| `evaluation/check*.py`, `tests/` | Functional checks and regression tests |
+| `configs/` | Defaults, local-config template, and frozen cohort specification |
+| `data/`, `models/`, `reports/` | Generated datasets, checkpoints, and experiment artifacts |
 
-The Gradio workspace now includes a Leaflet 1.9.4 map beside the itinerary, day filters, numbered attraction markers, known restaurant/hotel/station coordinates, and clickable marker details. It uses OpenStreetMap tiles with attribution (no additional key; the browser must reach the Leaflet CDN and OSM tile service). Missing/approximate coordinates are not plotted. Intercity travel is not drawn as local road geometry. The existing recommendation and planning endpoints retain their four outputs.
+Downloaded data, model weights, credentials, prediction caches, and runtime outputs are excluded from Git. Previously superseded experiments are archived outside the project on the server. Published checkpoint metadata retains immutable original paths and preparation tags for reproducibility; those tags do not select another training implementation. Metadata-only migrations require identical shard hashes and the original manifest stored with the run.
 
-```bash
-python app.py
-# Optional: request ORS Directions geometry for selected grounded legs only
-TRIPMIND_MAP_DIRECTIONS=1 python app.py
-```
-
-By default the map uses the existing itinerary coordinates and dashed schematic lines. If Directions is enabled, at most 12 additional route requests per generated itinerary can use the existing ORS provider/key. Solid lines indicate available road geometry; unavailable geometry falls back to clearly marked schematic lines. The visualization does not replace the planner's distance, duration or cost calculations. OSM tile/network failures must not block the text itinerary. See https://operations.osmfoundation.org/policies/tiles/ for the public tile service policy.
-
-```bash
-python -m unittest tests.test_map_view tests.test_trip_report
-python evaluation/check_ui.py
-```
+For source maintenance, install `requirements-dev.txt` and format changed Python files with `python -m black <files>`. Formatting settings are recorded in `pyproject.toml`.

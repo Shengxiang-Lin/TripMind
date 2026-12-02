@@ -1,0 +1,145 @@
+{
+  "time_utc": "2026-12-02T01:48:00.985525+00:00",
+  "protocol": {
+    "positives": 1,
+    "negatives": 19,
+    "candidates": 20
+  },
+  "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230",
+  "retired": [
+    [
+      "data/processed/preference",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/data/processed/preference"
+    ],
+    [
+      "data/processed/experiments",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/data/processed/experiments"
+    ],
+    [
+      "data/processed/preference_20_candidates",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/data/processed/preference_20_candidates"
+    ],
+    [
+      "data/processed/experiments_19neg/matched_4neg",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/data/processed/experiments_19neg/matched_4neg"
+    ],
+    [
+      "models/runs/report-full",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/models/runs/report-full"
+    ],
+    [
+      "models/runs/report-no_history",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/models/runs/report-no_history"
+    ],
+    [
+      "models/runs/report-no_profile",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/models/runs/report-no_profile"
+    ],
+    [
+      "models/runs/report19-matched_4neg",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/models/runs/report19-matched_4neg"
+    ],
+    [
+      "models/preference",
+      "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/models/preference"
+    ],
+    {
+      "source": "scripts/run_report_experiments.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/scripts/run_report_experiments.py"
+    },
+    {
+      "source": "scripts/retrain_19neg.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/scripts/retrain_19neg.py"
+    },
+    {
+      "source": "scripts/supervise_19neg.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/scripts/supervise_19neg.py"
+    },
+    {
+      "source": "training/build_wider_candidates.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/training/build_wider_candidates.py"
+    },
+    {
+      "source": "evaluation/expand_metrics.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/evaluation/expand_metrics.py"
+    },
+    {
+      "source": "evaluation/plot_wider_candidates.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/evaluation/plot_wider_candidates.py"
+    },
+    {
+      "source": "evaluation/report_experiments.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/evaluation/report_experiments.py"
+    },
+    {
+      "source": "evaluation/retrained_19neg.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/evaluation/retrained_19neg.py"
+    },
+    {
+      "source": "evaluation/wider_candidates.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/evaluation/wider_candidates.py"
+    },
+    {
+      "source": "evaluation/render_19neg.py",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/evaluation/render_19neg.py"
+    },
+    {
+      "source": "reports/experiments",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/reports/experiments"
+    },
+    {
+      "source": "reports/reference",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/reports/reference"
+    },
+    {
+      "source": "reports/maintenance",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/reports/maintenance"
+    },
+    {
+      "source": "docs/MAINTENANCE.md",
+      "archive": "/home/lsx/TripMind-archive/19neg-cleanup-20261202-092230/retired/docs/MAINTENANCE.md"
+    }
+  ],
+  "dataset": {
+    "contexts": {
+      "train": 4500,
+      "validation": 900,
+      "test": 2103
+    },
+    "users": {
+      "train": 3773,
+      "validation": 632,
+      "test": 400
+    },
+    "candidates_per_context": 20
+  },
+  "shards_unchanged": true,
+  "cohort_membership_unchanged": true,
+  "inference_checkpoint": "models/preference",
+  "published_weights_sha256": "e804b068002f991b82efea56485a1e491a319f18af37dbcb95eda37cfc128544",
+  "unit_tests": 54,
+  "functional_checks": {
+    "time": "2026-12-02T09:45:04.541608",
+    "passed": true,
+    "checks": {
+      "unit": true,
+      "data": true,
+      "model": true,
+      "history": true,
+      "trip": true,
+      "ui": true
+    }
+  },
+  "cli_checks": 11,
+  "smoke_groups": [
+    "full",
+    "no_history",
+    "no_profile"
+  ],
+  "intra_epoch_resume_weights_identical": true,
+  "changed_resume_learning_rate_rejected": true,
+  "english_readme": "README.md",
+  "report": "reports/current/REPORT.md",
+  "local_configuration_preserved": true,
+  "local_configuration_sha256": "879460e67939a0db131e66902b9a8d318fbae8ac49993758d8c9af737f58c2ef"
+}

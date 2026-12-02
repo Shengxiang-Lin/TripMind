@@ -35,15 +35,13 @@ training:
     checkpoint_dir: models/runs
     base_model: models/base/qwen2.5-0.5b-instruct
     seed: 42
-    validation_fraction: 0.1
-    negatives_per_positive: 4
-    hard_negative_fraction: 0.0
+    negatives_per_positive: 19
     max_length: 512
     history_char_limit: 1000
     history_dropout: 0.1
     epochs: 3
-    batch_size: 8
-    gradient_accumulation_steps: 2
+    batch_size: 16
+    gradient_accumulation_steps: 1
     learning_rate: 5.0e-05
     weight_decay: 0.01
     warmup_ratio: 0.05
@@ -51,10 +49,10 @@ training:
     gradient_checkpointing: true
     profile_dropout: 0.25
     lora_rank: 8
-    max_train_contexts_per_source: 1500
+    max_train_contexts_per_source: 384
     max_validation_contexts_per_source: 128
-    selection_metric: sampled_ndcg
-    early_stopping_patience: 1
+    selection_metric: pairwise_accuracy
+    early_stopping_patience: 0
     min_improvement: 0.002
     checkpoint_every_steps: 250
     disable_cudnn_sdp: true

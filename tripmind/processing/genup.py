@@ -1,4 +1,5 @@
 """GenUP adapters for transferable category-level travel preference learning."""
+
 from __future__ import annotations
 
 import random
@@ -99,18 +100,17 @@ def collect_catalog_and_user_observed(
     user_observed: dict[str, set[str]] = defaultdict(set)
 
     for row in iter_raw_rows(root):
-        raw_user = parse_user_id(row["system_prompt"]) or stable_id(
-            dataset_name, row["system_prompt"]
-        )[:16]
+        raw_user = (
+            parse_user_id(row["system_prompt"])
+            or stable_id(dataset_name, row["system_prompt"])[:16]
+        )
         user_key = stable_id(dataset_name, "user", raw_user)[:20]
         target = parse_target_poi_id(row["targets"])
         if target:
             user_observed[user_key].add(target)
         for visit in parse_history_visits(row["inputs"]):
             user_observed[user_key].add(visit["poi_id"])
-            observations[visit["poi_id"]][
-                (visit["category"], visit["category_id"])
-            ] += 1
+            observations[visit["poi_id"]][(visit["category"], visit["category_id"])] += 1
 
     catalog: dict[str, dict[str, Any]] = {}
     for poi_id, counter in observations.items():
@@ -137,43 +137,107 @@ def candidate_payload(
     )
 
 
-def sample_negatives(
-    *,
-    context_id: str,
-    positive_id: str,
-    known_user_observed: set[str],
-    catalog: dict[str, dict[str, Any]],
-    count: int,
-    same_category_fraction: float = 0.0,
-) -> list[tuple[str, str]]:
-    if count < 1:
-        raise ValueError("negatives_per_positive must be at least 1")
-    if same_category_fraction != 0.0:
-        raise ValueError(
-            "same-category negatives are unsupported for the GenUP category-only prompt: "
-            "two POIs in the same category are textually indistinguishable after POI IDs are removed."
+def category_key(value: str) -> str:
+    import unicodedata
+
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+class CategoryNegativeSampler:
+    """Uniform category sampling, followed by a uniform unobserved POI."""
+
+    def __init__(self, catalog, observed):
+        self.observed = observed
+        self.categories = defaultdict(list)
+        self.cache = {}
+        for _, candidate in sorted(catalog.items()):
+            if candidate.get("category"):
+                self.categories[category_key(candidate["category"])].append(candidate)
+
+    def sample(self, context_id, user_key, positive, count=19):
+        import hashlib
+
+        if user_key not in self.cache:
+            known = self.observed.get(user_key, set())
+            self.cache[user_key] = {
+                key: [c for c in candidates if c["poi_id"] not in known]
+                for key, candidates in self.categories.items()
+            }
+        positive_key = category_key(positive["category"])
+        eligible = {
+            key: [
+                c
+                for c in candidates
+                if c["category_id"] != positive["category_id"] and c["poi_id"] != positive["poi_id"]
+            ]
+            for key, candidates in self.cache[user_key].items()
+            if key != positive_key
+        }
+        eligible = {key: values for key, values in eligible.items() if values}
+        if len(eligible) < count:
+            raise ValueError(f"Need {count} eligible negative categories; found {len(eligible)}")
+        # Stable salt is part of the published dataset protocol.
+        seed = int(
+            hashlib.sha256(("tripmind-category-pool-20-seed42:" + context_id).encode()).hexdigest()[
+                :16
+            ],
+            16,
         )
+        rng = random.Random(seed)
+        keys = rng.sample(sorted(eligible), count)
+        return [
+            dict(rng.choice(eligible[key]), negative_type="unobserved_poi_distinct_category")
+            for key in keys
+        ]
 
-    positive_category = catalog.get(positive_id, {}).get("category_id")
-    if not positive_category:
-        return []
-    excluded = set(known_user_observed) | {positive_id}
-    pool = [
-        poi_id
-        for poi_id in sorted(catalog)
-        if poi_id not in excluded
-        and catalog.get(poi_id, {}).get("category")
-        and catalog.get(poi_id, {}).get("category_id") != positive_category
-    ]
-    if len(pool) < count:
-        return []
 
-    rng = random.Random(int(stable_id("genup_negative", context_id)[:16], 16))
-    rng.shuffle(pool)
-    return [
-        (poi_id, "sampled_unobserved_different_category")
-        for poi_id in pool[:count]
-    ]
+def context_record(
+    raw,
+    dataset_name,
+    source_url,
+    catalog,
+    sampler,
+    *,
+    negatives_per_positive=19,
+    validation_fraction=0.1,
+    split_by_user=True,
+):
+    positive_id = parse_target_poi_id(raw["targets"])
+    positive = candidate_payload(positive_id, catalog)
+    if not positive.get("category") or not positive.get("category_id"):
+        return None
+    context_id = context_identity(dataset_name, raw)
+    raw_user = (
+        parse_user_id(raw["system_prompt"]) or stable_id(dataset_name, raw["system_prompt"])[:16]
+    )
+    user_key = stable_id(dataset_name, "user", raw_user)[:20]
+    visits = parse_history_visits(raw["inputs"])
+    negatives = sampler.sample(context_id, user_key, positive, negatives_per_positive)
+    if split_by_user:
+        bucket = int(stable_id("genup_user_split", user_key)[:12], 16) / 16**12
+        split = "train" if bucket < 0.8 else "validation" if bucket < 0.9 else "test"
+    else:
+        split = effective_split(raw["upstream_split"], context_id, validation_fraction)
+    return dict(
+        schema_version=3,
+        task="category_preference_ranking",
+        source_dataset=dataset_name,
+        source_url=source_url,
+        context_id=context_id,
+        upstream_split=raw["upstream_split"],
+        split=split,
+        user_key=user_key,
+        profile_text=raw["system_prompt"],
+        history_text=raw["inputs"],
+        history_poi_ids=[v["poi_id"] for v in visits],
+        history_categories=[v["category"] for v in visits],
+        positive_candidate=positive,
+        negative_candidates=negatives,
+        target_text=raw["targets"],
+        supervision="original_next_poi_category_vs_sampled_unobserved_different_categories",
+        prompt_policy="category_semantics_only_no_dataset_local_poi_ids",
+        evaluation_scope="sampled_cross_category_ranking_only",
+    )
 
 
 def iter_preference_contexts(
@@ -181,71 +245,28 @@ def iter_preference_contexts(
     *,
     dataset_name: str,
     source_url: str,
-    negatives_per_positive: int = 4,
+    negatives_per_positive: int = 19,
     hard_negative_fraction: float = 0.0,
     validation_fraction: float = 0.1,
     split_by_user: bool = False,
-) -> Iterable[dict[str, Any]]:
+):
     if hard_negative_fraction != 0.0:
-        raise ValueError(
-            "hard_negative_fraction must be 0.0 for the category-only GenUP task."
-        )
-    catalog, user_observed = collect_catalog_and_user_observed(root, dataset_name)
-
-    for row in iter_raw_rows(root):
-        positive_id = parse_target_poi_id(row["targets"])
-        if not positive_id:
+        raise ValueError("Same-category negatives are not supported by category-only prompts")
+    catalog, observed = collect_catalog_and_user_observed(root, dataset_name)
+    sampler = CategoryNegativeSampler(catalog, observed)
+    for raw in iter_raw_rows(root):
+        try:
+            record = context_record(
+                raw,
+                dataset_name,
+                source_url,
+                catalog,
+                sampler,
+                negatives_per_positive=negatives_per_positive,
+                validation_fraction=validation_fraction,
+                split_by_user=split_by_user,
+            )
+        except ValueError:
             continue
-        positive_payload = candidate_payload(positive_id, catalog)
-        if not positive_payload.get("category") or not positive_payload.get("category_id"):
-            continue
-
-        context_id = context_identity(dataset_name, row)
-        raw_user = parse_user_id(row["system_prompt"]) or stable_id(
-            dataset_name, row["system_prompt"]
-        )[:16]
-        user_key = stable_id(dataset_name, "user", raw_user)[:20]
-        visits = parse_history_visits(row["inputs"])
-        negatives = sample_negatives(
-            context_id=context_id,
-            positive_id=positive_id,
-            known_user_observed=user_observed.get(user_key, set()),
-            catalog=catalog,
-            count=negatives_per_positive,
-            same_category_fraction=0.0,
-        )
-        if len(negatives) != negatives_per_positive:
-            continue
-
-        negative_payloads = []
-        for poi_id, kind in negatives:
-            payload = candidate_payload(poi_id, catalog)
-            payload["negative_type"] = kind
-            negative_payloads.append(payload)
-
-        if split_by_user:
-            bucket = int(stable_id("genup_user_split", user_key)[:12], 16) / 16**12
-            split = "train" if bucket < 0.8 else "validation" if bucket < 0.9 else "test"
-        else:
-            split = effective_split(row["upstream_split"], context_id, validation_fraction)
-
-        yield {
-            "schema_version": 3,
-            "task": "category_preference_ranking",
-            "source_dataset": dataset_name,
-            "source_url": source_url,
-            "context_id": context_id,
-            "upstream_split": row["upstream_split"],
-            "split": split,
-            "user_key": user_key,
-            "profile_text": row["system_prompt"],
-            "history_text": row["inputs"],
-            "history_poi_ids": [visit["poi_id"] for visit in visits],
-            "history_categories": [visit["category"] for visit in visits],
-            "positive_candidate": positive_payload,
-            "negative_candidates": negative_payloads,
-            "target_text": row["targets"],
-            "supervision": "original_next_poi_category_vs_sampled_unobserved_different_categories",
-            "prompt_policy": "category_semantics_only_no_dataset_local_poi_ids",
-            "evaluation_scope": "sampled_cross_category_ranking_only",
-        }
+        if record is not None:
+            yield record

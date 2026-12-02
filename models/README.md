@@ -1,7 +1,12 @@
-# 模型目录
+# Model Artifacts
 
-- `base/qwen2.5-0.5b-instruct/`：公开预训练基座，下载入口 `python -m scripts.download_model`。
-- `preference/`：唯一已部署的 LoRA、评分头、tokenizer 和元数据。训练不会写入此目录。
-- `runs/<实验名>/`：新训练的 best、last 和交替恢复点。
+| Location | Contents |
+|---|---|
+| `base/qwen2.5-0.5b-instruct/` | Public pretrained backbone; download with `python -m scripts.download_model` |
+| `preference/` | Maintained nineteen-negative inference checkpoint: LoRA, scoring head, tokenizer, and metadata |
+| `runs/current/{full,no_history,no_profile}/` | Published nineteen-negative training runs, summaries, and recovery state |
+| `runs/<experiment>/` | New single runs or three-group experiments |
 
-权重均被 git 忽略。当前效果依据保存在 `reports/reference/`。部署经过同队列配对评估后使用 `python -m scripts.activate`；根目录 README 有完整命令。
+Model weights are excluded from Git. Training does not overwrite the inference checkpoint. Evaluate a new checkpoint against the active model before using `python -m scripts.activate`; complete commands are in the root README.
+
+Original published manifests under each run's `provenance/` support verified metadata-only dataset migrations. Preserve them when moving a run. The current experimental report is `reports/current/REPORT.md`.

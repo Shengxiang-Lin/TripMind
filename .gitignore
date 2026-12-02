@@ -10,16 +10,7 @@ venv/
 configs/config.local.yaml
 
 # Downloaded and generated data
-data/raw/
-data/processed/
-data/sft_seed.jsonl
-data/sft_train.jsonl
-data/sft_val.jsonl
-data/sft_test.jsonl
-data/sft_eval_result.json
 data/
-# Trained model checkpoints
-checkpoints/
 
 # OS / IDE
 .DS_Store
@@ -38,3 +29,8 @@ run/
 # Regenerated validation and evaluation outputs
 reports/checks/
 reports/evaluations/
+
+# Generated experiment evidence and report bundles
+reports/current/
+reports/experiments/
+reports/*.zip

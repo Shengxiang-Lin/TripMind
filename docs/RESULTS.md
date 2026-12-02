@@ -1,26 +1,40 @@
-# 当前模型与实验依据
+# Maintained Experimental Results
 
-当前部署目录为 `models/preference/`，公开基座为 `models/base/qwen2.5-0.5b-instruct/`。这是 Qwen2.5-0.5B-Instruct 加 rank-8 LoRA 和标量评分头，约 440 万可训练参数，使用历史类别序列，验证集选中第 2 轮。模型用于类别偏好排序，食宿交通的联合约束由规划器实现。
+## Protocol
 
-固定测试集有 400 位用户、2,103 个上下文，每个上下文包含一个真实下一 POI 正例和四个采样负例。先按用户平均，再按三个来源等权平均：
+All reported training groups use one original next-POI positive and nineteen sampled negatives per context. The fixed test pool contains twenty distinct readable categories per context. The frozen cohort comprises 4,500 training, 900 validation, and 2,103 test contexts. The 400 test users are source-scoped: NYC contributes 80, Tokyo 160, and California 160. Users do not overlap between splits within a source.
 
-| 模型或输入 | Pairwise | HR@1 | NDCG@5 |
-| --- | ---: | ---: | ---: |
-| 上一部署模型 | 0.83524 | 0.65331 | 0.84042 |
-| 当前部署模型，正确历史 | 0.85574 | 0.68747 | 0.85764 |
-| 当前模型，无历史 | 0.83119 | 0.64480 | 0.83645 |
-| 当前模型，打乱历史 | — | — | 0.82058 |
+The full-input model, the model trained without history, and the model trained without profile use the same context membership, candidate identities, training budget, and hyperparameters. Each uses three epochs, seed 42, a maximum of 384 training contexts per source per epoch, 128 validation contexts per source, pair batch 16, accumulation 1, and learning rate 0.00005. Selection uses validation context-macro Pairwise Accuracy and a minimum improvement of 0.002. All three selected checkpoints are from epoch 3.
 
-当前模型相对上一模型 nDCG 增加 0.01722（95% CI 0.00985～0.02493）；正确历史相对无历史增加 0.02119（0.01369～0.02875）。区间使用 5,000 次按来源分层的配对用户 bootstrap。
+The backbone is Qwen2.5-0.5B-Instruct with rank-8 LoRA and a scalar scoring head. There are 4,400,001 trainable parameters. The maximum input length is 512 tokens; prompts use compacted profile text, up to 1,000 historical characters, and candidate category semantics.
 
-原始完整结果是 `reports/reference/comparison.json`；选择依据 `selection.json`、原始数据清单 `dataset.json`、当时实验说明 `experiment.md`、固定预测 `predictions.json` 均在同目录。原报告保留历史路径和 v2/v3 标签用于追溯，执行时使用根目录 README 的规范入口。
+## Test ranking
 
-`model_identity.json` 验证当前 LoRA 和评分头张量 SHA256 与整理前备份一致。只修改了模型基座路径等位置元数据，未重新训练或更换已部署权重。
+| Training input | HR@1 | HR@3 | HR@5 | HR@10 | NDCG@3 | NDCG@5 | NDCG@10 | MRR@5 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Full | 0.65007 | 0.85559 | 0.92174 | 0.97618 | 0.77191 | 0.79941 | 0.81712 | 0.75827 |
+| Without history | 0.63115 | 0.84993 | 0.90750 | 0.96784 | 0.76116 | 0.78491 | 0.80459 | 0.74352 |
+| Without profile | 0.50826 | 0.72080 | 0.81986 | 0.92688 | 0.63254 | 0.67350 | 0.70807 | 0.62486 |
 
-适用范围是 GenUP 的采样类别排序，并非真实用户满意度、完整行程质量或预订转化率。测试用户未进入这两轮 Qwen 参数训练；较早未部署的残差统计探索曾聚合原始训练池，这项来源限制保留在原清单中。当前模型不使用残差统计。三来源均有正向点估计，但不能据此声称每个来源分别显著。
+Final metrics average first within each user, then within each source, and finally across the three equally weighted sources. Uniform tie breaking supplies expected rank credit. NDCG@1 equals HR@1. Pairwise accuracy and all explicit cutoffs are available in the generated CSV tables.
 
-固定负例沿用原始类别 ID 采样口径，少量不同 ID 的可读类别名称相同：训练 137/18,000 对、验证 31/3,600 对、测试 60/8,412 对。它们在类别提示中无法区分，评估按平分名次计算；原数据与历史结果保持一致，审计见 `data_audit.json`。
+Full input minus training without history yields NDCG@5 delta 0.01450, with a 95% paired-user bootstrap interval of [0.00324, 0.02575]. Full input minus training without profile yields delta 0.12590 [0.10980, 0.14223]. Each contrast uses 5,000 source-stratified bootstrap samples. Intervals are not adjusted for multiple comparisons.
 
-后续调参只看验证集。重复计算本测试集属于复现，不提供新的独立泛化证据；进一步证明行程体验提升需要新的独立数据或真实用户评测。
+With the full trained model fixed, removing history at inference gives NDCG@5 0.77150, removing profile gives 0.68968, and shuffling history gives 0.76301. These interventions test dependence on the input; they are distinct from retraining an ablated model.
 
-指标口径补充：原表为5个采样候选上的HR@1和NDCG@5；完整Top-K结果见 `reports/experiments/controlled/METRICS.md`。20候选及嵌套5候选结果独立保存在 `reports/experiments/wider_candidates/REPORT.md`，不与原采样协议混合。
+## Reproduction
+
+```bash
+.venv/bin/python -m evaluation.experiments \
+  --runs-dir models/runs/current --output reports/current --device cpu
+```
+
+Matching cached predictions reproduce all metrics and figures without model inference. A fresh output directory requires inference on the requested device. The generated English report is `reports/current/REPORT.md`; six PNG/PDF figures are under `reports/current/figures/`, and the aggregate report bundle is `reports/tripmind-report.zip`.
+
+The source cohort specification is `configs/preference_split.json`. Published run manifests are preserved under `models/runs/current/<group>/provenance/`. The directory cleanup changes metadata and paths; all nine full-input data shard hashes match the original published training shards. Cached scores are preserved and checked against the corresponding model, configuration, dataset, and context order.
+
+## Scope and limitations
+
+These results use one training seed and a previously inspected fixed cohort. They are replication results rather than new independent test evidence. An earlier, unused residual-statistics exploration aggregated a wider context pool; the maintained learned model does not use those residual statistics. This history and repeated test inspection limit claims about independent generalization.
+
+Negatives are unobserved alternatives sampled across categories, not explicit negative feedback. Category-ranking performance in a sampled pool is not full-catalog POI retrieval performance. The scorer cannot distinguish POIs represented by the same category. The reported ranking metrics do not measure hotel selection, restaurant selection, transport feasibility, or itinerary satisfaction. Bootstrap intervals across users do not estimate training-seed variability.
