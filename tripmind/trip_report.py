@@ -1,15 +1,12 @@
 """Shared itinerary output for CLI, reports and the Gradio page."""
 from __future__ import annotations
 import html
+from .time_utils import format_clock
 
 LABELS={'tickets':'门票','meals':'餐饮','accommodation':'住宿','intercity':'城际交通','local_transport':'市内交通估算'}
 KINDS={'attraction':'游玩','meal':'用餐','hotel_checkin':'入住','hotel_return':'返回酒店','checkout':'退房',
        'intercity':'城际交通','arrival_buffer':'到达准备','boarding_buffer':'候车/值机','terminal_transfer':'前往车站/机场'}
 MEALS={'breakfast':'早餐','lunch':'午餐','dinner':'晚餐'}
-
-def clock(value):
-    prefix=f'次日+' if value>=1440 else ''
-    return f'{prefix}{value//60%24:02d}:{value%60:02d}'
 
 def joint_markdown(itinerary):
     p=itinerary.profile
@@ -26,7 +23,7 @@ def joint_markdown(itinerary):
             r=event.get('travel_from_previous')
             if r:lines.append(f'  接驳：{r["origin"]} → {r["destination"]}，{r["duration_min"]}分钟 / {r["distance_km"]:.1f}km（{"路网查询" if r["grounded"] else "估算"}，费用估算 CNY {event.get("local_transport_cost",0):.2f}）')
             kind=MEALS.get(event.get('meal'),KINDS.get(event['kind'],event['kind']))
-            lines.append(f'- {clock(event["start_min"])}–{clock(event["end_min"])} **{kind}：{event["name"]}** · CNY {event["cost"]:.2f}')
+            lines.append(f'- {format_clock(event["start_min"], next_day_label=True)}–{format_clock(event["end_min"], next_day_label=True)} **{kind}：{event["name"]}** · CNY {event["cost"]:.2f}')
     lines.extend(['','## 说明',*[f'- {x}' for x in itinerary.warnings]])
     if itinerary.knowledge_sources:
         lines.extend(['','## 知识来源'])
@@ -99,7 +96,7 @@ def joint_html(itinerary, image_for_poi=None):
             parts.extend([
                 f'<div class="tm-timeline-item"><div class="tm-timeline-marker"><span>{symbol}</span></div>',
                 f'<article class="tm-event-card tm-event-{style}" data-tm-map-key="d{day.day}-e{event_index}"><div class="tm-event-body">',
-                f'<div class="tm-event-top"><span class="tm-event-time">{clock(event["start_min"])}–{clock(event["end_min"])}</span><span class="tm-event-kind">{escape(kind)}</span></div>',
+                f'<div class="tm-event-top"><span class="tm-event-time">{format_clock(event["start_min"], next_day_label=True)}–{format_clock(event["end_min"], next_day_label=True)}</span><span class="tm-event-kind">{escape(kind)}</span></div>',
                 f'<h4><strong>{escape(kind)} · {escape(event["name"])}</strong></h4>',
             ])
             if item:

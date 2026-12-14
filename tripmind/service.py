@@ -12,6 +12,7 @@ from .processing.common import normalized
 from .data import city_pois, load_pois
 from .map_provider import FallbackMapProvider, LocalMapProvider, MapProvider
 from .models import Itinerary, RealtimeSignal, UserProfile
+from .time_utils import format_minutes
 from .planner import GreedyConstraintPlanner
 from .retrieval import LocalKnowledgeRetriever, load_vector_retriever
 from .realtime import (
@@ -316,10 +317,6 @@ class TripMindService:
         )
 
 
-def minute_str(value: int) -> str:
-    return f"{value // 60:02d}:{value % 60:02d}"
-
-
 def _signal_markdown(signal: RealtimeSignal) -> str:
     hard = " · **hard constraint**" if signal.hard_constraint else ""
     return (
@@ -389,7 +386,7 @@ def itinerary_to_markdown(itinerary: Itinerary) -> str:
                 )
             reasons = ", ".join(item.poi.tags[:4])
             lines.append(
-                f"- **{minute_str(item.start_min)}–{minute_str(item.end_min)}** "
+                f"- **{format_minutes(item.start_min)}–{format_minutes(item.end_min)}** "
                 f"{item.poi.name} · {item.poi.currency} {item.poi.ticket_price:.0f} "
                 f"· preference {item.score:.2f}  \n"
                 f"  {item.poi.description}  \n"
