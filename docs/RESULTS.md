@@ -1,5 +1,7 @@
 # Maintained Experimental Results
 
+[← Project overview](../README.md) · [Evaluation](EVALUATION.md)
+
 ## Protocol
 
 All reported training groups use one original next-POI positive and nineteen sampled negatives per context. The fixed test pool contains twenty distinct readable categories per context. The frozen cohort comprises 4,500 training, 900 validation, and 2,103 test contexts. The 400 test users are source-scoped: NYC contributes 80, Tokyo 160, and California 160. Users do not overlap between splits within a source.
@@ -38,3 +40,7 @@ The source cohort specification is `configs/preference_split.json`. Published ru
 These results use one training seed and a previously inspected fixed cohort. They are replication results rather than new independent test evidence. An earlier, unused residual-statistics exploration aggregated a wider context pool; the maintained learned model does not use those residual statistics. This history and repeated test inspection limit claims about independent generalization.
 
 Negatives are unobserved alternatives sampled across categories, not explicit negative feedback. Category-ranking performance in a sampled pool is not full-catalog POI retrieval performance. The scorer cannot distinguish POIs represented by the same category. The reported ranking metrics do not measure hotel selection, restaurant selection, transport feasibility, or itinerary satisfaction. Bootstrap intervals across users do not estimate training-seed variability.
+
+## Historical maintenance verification
+
+The December 2, 2026 maintenance record reported 54 unit tests, 11 CLI checks, successful data/model/history/trip/UI checks, identical intra-epoch resumed weights, and rejection of a changed resume learning rate. These are historical checks rather than new verification. The original maintenance record remains in Git history; current local outputs belong under `reports/checks/`.
