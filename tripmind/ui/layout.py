@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from datetime import date
-import inspect
 
 import gradio as gr
 
@@ -20,17 +19,12 @@ UI_HEAD = """
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 """
-# Gradio 6 accepts styling on launch; older supported installations accept it
-# on Blocks. Both the actual app and the HTTP smoke test use launch_demo().
-_style_options = {"theme": gr.themes.Base(), "css": UI_CSS, "head": UI_HEAD, "js": UI_JS}
-_launch_params = inspect.signature(gr.Blocks.launch).parameters
-_launch_styles = {key: value for key, value in _style_options.items() if key in _launch_params}
-_block_styles = {key: value for key, value in _style_options.items() if key not in _launch_styles}
-
+# The pinned Gradio 6 runtime receives styles at launch.
+_LAUNCH_STYLES = {"theme": gr.themes.Base(), "css": UI_CSS, "head": UI_HEAD, "js": UI_JS}
 
 def launch(demo, **kwargs):
     """Use one style configuration for all application entrypoints."""
-    return demo.launch(**{**_launch_styles, **kwargs})
+    return demo.launch(**{**_LAUNCH_STYLES, **kwargs})
 
 
 def build_demo(service, generate, ai_suggest):
@@ -41,7 +35,7 @@ def build_demo(service, generate, ai_suggest):
     full_planning = service.joint_planner is not None
     default_city = "杭州" if "杭州" in cities else cities[0]
     with gr.Blocks(title="TripMind | AI Travel Planner", analytics_enabled=False, fill_width=True,
-                   elem_id="tripmind-app", **_block_styles) as demo:
+                   elem_id="tripmind-app") as demo:
         with gr.Column(elem_id="tripmind-workspace", elem_classes=["tm-shell"]):
             gr.HTML(
                 '<header class="tm-nav"><div class="tm-wordmark"><span class="tm-logo">✦</span>'

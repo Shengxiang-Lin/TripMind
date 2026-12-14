@@ -51,7 +51,7 @@ def main():
             report.update(replan=True,summary=True,excluded_poi=selected.poi_id)
         if args.live:
             from dataclasses import asdict
-            from tripmind.service import itinerary_to_markdown
+            from tripmind.trip_report import itinerary_to_markdown
             from evaluation.check_trip import validate
             result=captured[0];validate(result)
             assert result.realtime_status=='ok',result.warnings

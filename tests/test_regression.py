@@ -17,7 +17,8 @@ from tripmind.map_provider import MapProvider, LocalMapProvider
 from tripmind.planner import GreedyConstraintPlanner
 from tripmind.time_utils import parse_clock_minutes, format_clock, format_minutes
 from tripmind.realtime import DashScopeRealtimeProvider, CachingRealtimeProvider, RealtimeProvider
-from tripmind.service import TripMindService, itinerary_to_markdown
+from tripmind.service import TripMindService
+from tripmind.trip_report import itinerary_to_markdown
 from tripmind.integrations.openrouteservice import TLSAdapter
 from training.dataset import PairwiseJsonlDataset, iter_sampled
 

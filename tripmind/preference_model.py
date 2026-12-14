@@ -11,7 +11,6 @@ from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
 from .models import POI, UserProfile
-from .scoring import normalize_candidate_scores
 from .preference_prompt import PROMPT_VERSION, build_runtime_prompts
 
 CHECKPOINT_CONFIG = "preference_config.json"
@@ -146,13 +145,10 @@ class PreferenceScoringModel(nn.Module):
         if not config_path.is_file():
             raise FileNotFoundError(config_path)
         metadata = json.loads(config_path.read_text(encoding="utf-8"))
+        validate_checkpoint_metadata(metadata)
         if metadata.get("disable_cudnn_sdp"):
             torch.backends.cuda.enable_cudnn_sdp(False)
-        tokenizer = AutoTokenizer.from_pretrained(root / "tokenizer")
-        if tokenizer.pad_token_id is None:
-            tokenizer.pad_token = tokenizer.eos_token
-        tokenizer.padding_side = "right"
-        tokenizer.truncation_side = "left"
+        tokenizer = load_tokenizer(str(root / "tokenizer"))
 
         dtype = preferred_dtype(device)
         if (root / "backbone" / "adapter_config.json").is_file():
@@ -168,6 +164,14 @@ class PreferenceScoringModel(nn.Module):
         model.score_head.load_state_dict(head_state)
         model.to(device)
         return model, tokenizer, metadata
+
+
+def validate_checkpoint_metadata(metadata: dict) -> None:
+    """Reject explicitly incompatible checkpoint contracts before loading weights."""
+    if metadata.get("schema_version", 1) != 1:
+        raise ValueError("Unsupported preference checkpoint schema")
+    if metadata.get("prompt_version", PROMPT_VERSION) != PROMPT_VERSION:
+        raise ValueError("Incompatible preference prompt format")
 
 
 def load_tokenizer(model_name: str):

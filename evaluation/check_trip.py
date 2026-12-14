@@ -8,7 +8,8 @@ if __name__ == '__main__':
     ensure_runtime()
 from tripmind.config import get_config
 from tripmind.models import UserProfile
-from tripmind.service import TripMindService,itinerary_to_markdown
+from tripmind.service import TripMindService
+from tripmind.trip_report import itinerary_to_markdown
 from tripmind.map_provider import LocalMapProvider
 from tripmind.realtime import NullRealtimeProvider
 
