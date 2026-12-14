@@ -7,25 +7,16 @@ from typing import List
 from .geo import city_center, haversine_km, reach_km
 from .map_provider import MapProvider
 from .time_utils import parse_clock_minutes
+from .text import is_blocked_place
 from .models import DayPlan, POI, RankedPOI, RouteLeg, ScheduleItem, UserProfile
 
 logger = logging.getLogger(__name__)
 
 
-def _blocked(name: str, blocked_names: set[str]) -> bool:
-    value = "".join(name.casefold().split())
-    for blocked in blocked_names:
-        other = "".join(blocked.casefold().split())
-        if other and (value == other or value in other or other in value):
-            return True
-    return False
-
-
 class GreedyConstraintPlanner:
-    """Compact baseline planner with explicit time/budget constraints.
+    """Attraction-only planner with explicit time and budget constraints.
 
     It favors high personalized score while selecting geographically nearby POIs.
-    OR-Tools can replace this class without changing upstream/downstream APIs.
     """
 
     def __init__(self, map_provider: MapProvider):
@@ -43,7 +34,7 @@ class GreedyConstraintPlanner:
         candidates = [
             item
             for item in ranked
-            if not _blocked(item.poi.name, blocked_pois)
+            if not is_blocked_place(item.poi.name, blocked_pois)
         ]
         if candidates:
             center = city_center(profile.city, all_pois or [item.poi for item in candidates])

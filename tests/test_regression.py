@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from tripmind.data import load_pois
-from tripmind.geo import within_reach
+from tripmind.geo import within_reach, haversine_km, haversine_m
+from tripmind.text import matches_place_name, is_blocked_place
 from tripmind.models import POI, UserProfile, RankedPOI, RouteMatrix
 from tripmind.map_provider import MapProvider, LocalMapProvider
 from tripmind.planner import GreedyConstraintPlanner
@@ -95,6 +96,15 @@ class RegressionTests(unittest.TestCase):
         sources = [row["source"] for row in dataset._records()]
         self.assertEqual(Counter(sources), {"ca": 2, "nyc": 2, "tky": 2})
         self.assertEqual(sources[:3], sources[3:])
+
+    def test_shared_geographic_units_and_name_matching(self):
+        a, b = (30.2, 120.1), (30.3, 120.2)
+        self.assertAlmostEqual(haversine_m(a, b), haversine_km(*a, *b) * 1000, places=6)
+        self.assertEqual(haversine_m(a, a), 0)
+        self.assertTrue(matches_place_name("West Lake", " west  lake park"))
+        self.assertTrue(is_blocked_place("西湖景区", {" 西湖 "}))
+        self.assertFalse(is_blocked_place("博物馆", {"西湖", ""}))
+        self.assertFalse(matches_place_name("", "西湖"))
 
     def test_end_of_day_and_bad_times(self):
         self.assertEqual(parse_clock_minutes("24:00"), 1440)
