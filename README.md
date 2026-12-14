@@ -110,7 +110,8 @@ TripMind/
 ├── app.py           # Gradio UI and interaction
 ├── tripmind/        # Recommendation, retrieval, providers and planning
 │   ├── integrations/ # External service clients
-│   └── processing/   # Data normalization and indexing
+│   ├── processing/   # Data normalization and indexing
+│   └── ui/           # Form, layout, image and rendering modules
 ├── training/       # Frozen-cohort preparation and LoRA training
 ├── evaluation/     # Ranking evaluation and application checks
 ├── scripts/        # Setup, downloads, experiments and deployment

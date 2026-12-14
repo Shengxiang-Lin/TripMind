@@ -18,13 +18,13 @@ TripMind separates learned preference estimation from deterministic itinerary fe
 
 ## Constraint planning
 
-`tripmind/joint_planner.py` enumerates bounded lodging/direct-transport combinations and attempts them in estimated-cost order. It greedily chooses feasible attractions and restaurants while respecting opening times, meal windows, transfer buffers and remaining budget. Attraction utility subtracts a capped distance penalty. The first feasible combination is returned; global optimality is not claimed.
+`tripmind/joint_planner.py` separates request validation, attraction/restaurant candidate selection, lodging/direct-transport selection and bounded combination search. It enumerates bounded lodging/direct-transport combinations and attempts them in estimated-cost order. It greedily chooses feasible attractions and restaurants while respecting opening times, meal windows, transfer buffers and remaining budget. Attraction utility subtracts a capped distance penalty. The first feasible combination is returned; global optimality is not claimed.
 
 `tripmind/planner.py` provides attraction-only planning. Both planners use the route provider interface in `tripmind/map_provider.py`. ORS provides road-network distances and times; the fallback estimates them. Hotel, restaurant, and intercity service prices are snapshots. Live inventory, booking, currency conversion and multi-destination tours are not implemented.
 
 ## Presentation
 
-`app.py` exposes plan, replan and text-summary endpoints. `tripmind/trip_report.py` renders joint trips; `tripmind/map_view.py` produces map payloads. CSS and Leaflet interactions are under `styles/`. User exclusions trigger another ranking and planning request, not online model updates.
+`app.py` initializes the application and exposes plan, replan and text-summary callbacks. `tripmind/ui/forms.py` shares form normalization across callbacks; `tripmind/ui/layout.py` owns the Gradio component tree, API wiring and launch styles. `tripmind/ui/images.py` handles local image matching and attribution, while `tripmind/ui/render.py` renders attraction-only trips and text summaries. `tripmind/trip_report.py` renders joint trips; `tripmind/map_view.py` produces map payloads. CSS and Leaflet interactions are under `styles/`. User exclusions trigger another ranking and planning request, not online model updates.
 
 ## Reproducibility
 

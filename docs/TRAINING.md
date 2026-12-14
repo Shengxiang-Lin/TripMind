@@ -84,3 +84,13 @@ These smoke-test weights are not experimental results.
 | `runs/<experiment>/` | New single runs or three-group experiments |
 
 Model weights are excluded from Git. Preserve original run manifests under `provenance/`. New training does not replace the active checkpoint; see [Deployment](DEPLOYMENT.md).
+
+## Implementation layout
+
+- `training/prepare_data.py`: frozen cohort preparation and identity validation.
+- `training/dataset.py`: deterministic source sampling, pair construction and collation.
+- `training/validation.py`: context-macro validation for checkpoint selection.
+- `training/checkpoint.py`: optimizer, scheduler and random-state serialization.
+- `training/train.py`: CLI, model initialization and optimization loop.
+
+These modules retain the existing CLI, pair order, loss and recovery schema. Formal test aggregation remains in `evaluation/metrics.py`.
