@@ -7,10 +7,8 @@ import math
 import random
 import sys
 from datetime import datetime
-from collections import Counter
-from itertools import islice, zip_longest
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -24,7 +22,7 @@ if __name__ == "__main__":
 import torch
 import torch.nn.functional as F
 from torch.nn.utils import clip_grad_norm_
-from torch.utils.data import DataLoader, IterableDataset, get_worker_info
+from torch.utils.data import DataLoader
 from tqdm import tqdm
 from transformers import get_linear_schedule_with_warmup
 
@@ -35,10 +33,23 @@ from tripmind.preference_model import (
     load_tokenizer,
     resolve_device,
 )
-from tripmind.preference_prompt import build_record_prompt
-from tripmind.processing.common import stable_id
+# Keep the training entrypoint and checkpoint format stable.
+from training.dataset import (
+    PairCollator,
+    PairwiseJsonlDataset,
+    data_files,
+    iter_sampled,
+    source_counts,
+)
+from training.validation import evaluate
+from training.checkpoint import (
+    TRAINING_STATE_FILE,
+    _move_optimizer_state,
+    _restore_rng_state,
+    _save_training_state,
+    _torch_load,
+)
 
-TRAINING_STATE_FILE = "training_state.pt"
 
 
 def parse_args() -> argparse.Namespace:
@@ -87,346 +98,10 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def iter_jsonl(path: Path) -> Iterable[dict[str, Any]]:
-    with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            if line.strip():
-                yield json.loads(line)
 
 
-def data_files(root: Path, split: str) -> list[Path]:
-    paths = sorted(root.glob(f"*-{split}.jsonl"))
-    if not paths:
-        raise FileNotFoundError(f"No *-{split}.jsonl files found under {root}")
-    return paths
 
 
-def count_lines(path: Path) -> int:
-    with path.open(encoding="utf-8") as stream:
-        return sum(bool(line.strip()) for line in stream)
-
-
-def iter_sampled(path: Path, quota: int, seed: int) -> Iterable[dict[str, Any]]:
-    """Systematic sample with one reproducible random offset in the first stride."""
-    if quota <= 0:
-        raise ValueError("Per-source quota must be positive")
-    total = count_lines(path)
-    if quota >= total:
-        yield from iter_jsonl(path)
-        return
-    # Integer form of floor(offset + sample * total / quota).
-    offset = random.Random(seed).randrange(total)
-    targets = ((offset + sample * total) // quota for sample in range(quota))
-    target = next(targets)
-    with path.open(encoding="utf-8") as stream:
-        for index, line in enumerate(line for line in stream if line.strip()):
-            if index == target:
-                yield json.loads(line)
-                target = next(targets, None)
-                if target is None:
-                    return
-
-
-def source_name(path: Path) -> str:
-    return path.stem.rsplit("-", 1)[0]
-
-
-def source_counts(
-    paths: list[Path],
-    limit: int | None,
-    quota: int | None,
-) -> dict[str, int]:
-    counts = {}
-    remaining = limit
-    for path in paths:
-        if quota is not None:
-            count = min(quota, count_lines(path))
-        elif remaining is None:
-            count = count_lines(path)
-        else:
-            with path.open(encoding="utf-8") as stream:
-                count = sum(1 for _ in islice((line for line in stream if line.strip()), remaining))
-            remaining -= count
-        counts[source_name(path)] = count
-    return counts
-
-
-def source_seed(seed: int, path: Path) -> int:
-    return int(stable_id("genup_source_sample", seed, path.name)[:16], 16)
-
-
-def _drop_history(context_id: str, negative_id: str, fraction: float, seed: int) -> bool:
-    if fraction <= 0:
-        return False
-    value = int(stable_id("history_dropout", seed, context_id, negative_id)[:12], 16) / 16**12
-    return value < fraction
-
-
-class PairwiseJsonlDataset(IterableDataset):
-    def __init__(
-        self,
-        paths: list[Path],
-        *,
-        history_dropout: float,
-        history_char_limit: int,
-        seed: int,
-        shuffle_buffer: int,
-        max_contexts: int | None,
-        max_contexts_per_source: int | None = None,
-        profile_dropout: float = 0.0,
-        history_format: str = "sequence",
-    ):
-        super().__init__()
-        self.paths = paths
-        self.history_dropout = history_dropout
-        self.profile_dropout = profile_dropout
-        self.history_format = history_format
-        self.history_char_limit = history_char_limit
-        self.seed = seed
-        self.shuffle_buffer = max(1, shuffle_buffer)
-        self.max_contexts = max_contexts
-        if max_contexts is not None and max_contexts_per_source is not None:
-            raise ValueError("Cannot combine global and per-source training limits")
-        self.max_contexts_per_source = max_contexts_per_source
-        self.epoch = 0
-
-    def set_epoch(self, epoch: int) -> None:
-        self.epoch = int(epoch)
-
-    def _records(self) -> Iterable[dict[str, Any]]:
-        paths = list(self.paths)
-        random.Random(self.seed + self.epoch).shuffle(paths)
-        if self.max_contexts_per_source is None:
-            records = (record for path in paths for record in iter_jsonl(path))
-            yield from islice(records, self.max_contexts)
-            return
-        samples = [
-            iter_sampled(
-                path, self.max_contexts_per_source, source_seed(self.seed + self.epoch, path)
-            )
-            for path in paths
-        ]
-        # Stream one sample from each source before feeding the existing pair shuffle.
-        for group in zip_longest(*samples):
-            yield from (record for record in group if record is not None)
-
-    def _pairs(self) -> Iterable[dict[str, str]]:
-        worker = get_worker_info()
-        num_workers = worker.num_workers if worker else 1
-        worker_id = worker.id if worker else 0
-        pairs = (
-            (record, negative)
-            for record in self._records()
-            for negative in record["negative_candidates"]
-        )
-        for pair_index, (record, negative) in enumerate(pairs):
-            if pair_index % num_workers != worker_id:
-                continue
-            common = {
-                "history_format": self.history_format,
-                "no_profile": _drop_history(
-                    str(record["context_id"]),
-                    str(negative.get("poi_id", "")),
-                    self.profile_dropout,
-                    self.seed + 17,
-                ),
-                "no_history": _drop_history(
-                    str(record["context_id"]),
-                    str(negative.get("poi_id", "")),
-                    self.history_dropout,
-                    self.seed,
-                ),
-                "history_char_limit": self.history_char_limit,
-            }
-            yield {
-                "positive": build_record_prompt(record, record["positive_candidate"], **common),
-                "negative": build_record_prompt(record, negative, **common),
-            }
-
-    def __iter__(self):
-        worker = get_worker_info()
-        rng = random.Random(self.seed + 1009 * self.epoch + (worker.id if worker else 0))
-        buffer: list[dict[str, str]] = []
-        for pair in self._pairs():
-            buffer.append(pair)
-            if len(buffer) >= self.shuffle_buffer:
-                yield buffer.pop(rng.randrange(len(buffer)))
-        while buffer:
-            yield buffer.pop(rng.randrange(len(buffer)))
-
-
-class PairCollator:
-    def __init__(self, tokenizer, max_length: int):
-        self.tokenizer = tokenizer
-        self.max_length = max_length
-
-    def __call__(self, rows: list[dict[str, str]]) -> dict[str, torch.Tensor]:
-        positives = [row["positive"] for row in rows]
-        negatives = [row["negative"] for row in rows]
-        return self.tokenizer(
-            positives + negatives,
-            padding=True,
-            truncation=True,
-            max_length=self.max_length,
-            return_tensors="pt",
-        )
-
-
-@torch.inference_mode()
-def evaluate(
-    model: PreferenceScoringModel,
-    tokenizer,
-    paths: list[Path],
-    *,
-    device: torch.device,
-    max_length: int,
-    history_char_limit: int,
-    max_contexts: int | None,
-    max_contexts_per_source: int | None = None,
-    seed: int = 42,
-    no_history: bool = False,
-    history_format: str = "sequence",
-) -> dict[str, Any]:
-    model.eval()
-    remaining = max_contexts
-    overall = Counter()
-    per_source = {}
-
-    for path in paths:
-        counts = Counter()
-        records = (
-            islice(iter_jsonl(path), remaining)
-            if max_contexts_per_source is None
-            else iter_sampled(path, max_contexts_per_source, source_seed(seed, path))
-        )
-        for record in records:
-            candidates = [record["positive_candidate"], *record["negative_candidates"]]
-            prompts = [
-                build_record_prompt(
-                    record,
-                    candidate,
-                    history_char_limit=history_char_limit,
-                    no_history=no_history,
-                    history_format=history_format,
-                )
-                for candidate in candidates
-            ]
-            batch = tokenizer(
-                prompts,
-                padding=True,
-                truncation=True,
-                max_length=max_length,
-                return_tensors="pt",
-            )
-            batch = {key: value.to(device) for key, value in batch.items()}
-            scores = model(batch["input_ids"], batch["attention_mask"]).float().cpu().tolist()
-            positive = scores[0]
-            negative_scores = scores[1:]
-            counts["pairs"] += len(negative_scores)
-            counts["wins"] += sum(positive > score for score in negative_scores)
-            rank = 1 + sum(score >= positive for score in negative_scores)
-            counts["hits"] += int(rank == 1)
-            counts["rr"] += 1.0 / rank
-            counts["ndcg"] += 1.0 / math.log2(rank + 1)
-            counts["rank"] += rank
-            counts["contexts"] += 1
-        if max_contexts_per_source is None and remaining is not None:
-            remaining -= counts["contexts"]
-        overall.update(counts)
-        per_source[source_name(path)] = validation_metrics(counts)
-
-    model.train()
-    return {"overall": validation_metrics(overall), "per_source": per_source}
-
-
-def validation_metrics(counts: Counter) -> dict[str, Any]:
-    contexts, pairs = counts["contexts"], counts["pairs"]
-    return {
-        "contexts": contexts,
-        "pairs": pairs,
-        "candidate_count": int(pairs / contexts) + 1 if contexts else 0,
-        "sampled_ndcg_cutoff": int(pairs / contexts) + 1 if contexts else 0,
-        "tie_policy": "conservative_positive_last",
-        "pairwise_accuracy": counts["wins"] / pairs if pairs else 0.0,
-        "sampled_hit_at_1": counts["hits"] / contexts if contexts else 0.0,
-        "sampled_mrr": counts["rr"] / contexts if contexts else 0.0,
-        "sampled_ndcg": counts["ndcg"] / contexts if contexts else 0.0,
-        "average_positive_rank": counts["rank"] / contexts if contexts else 0.0,
-    }
-
-
-def _torch_load(path: Path):
-    try:
-        return torch.load(path, map_location="cpu", weights_only=False)
-    except TypeError:
-        return torch.load(path, map_location="cpu")
-
-
-def _move_optimizer_state(optimizer: torch.optim.Optimizer, device: torch.device) -> None:
-    for state in optimizer.state.values():
-        for key, value in list(state.items()):
-            if torch.is_tensor(value):
-                state[key] = value.to(device)
-
-
-def _capture_rng_state() -> dict[str, Any]:
-    state: dict[str, Any] = {
-        "python_random_state": random.getstate(),
-        "torch_rng_state": torch.get_rng_state(),
-    }
-    if torch.cuda.is_available():
-        state["cuda_rng_state_all"] = torch.cuda.get_rng_state_all()
-    return state
-
-
-def _restore_rng_state(state: dict[str, Any]) -> None:
-    if state.get("python_random_state") is not None:
-        random.setstate(state["python_random_state"])
-    if state.get("torch_rng_state") is not None:
-        torch.set_rng_state(state["torch_rng_state"])
-    if torch.cuda.is_available() and state.get("cuda_rng_state_all") is not None:
-        torch.cuda.set_rng_state_all(state["cuda_rng_state_all"])
-
-
-def _save_training_state(
-    checkpoint_dir: Path,
-    *,
-    optimizer: torch.optim.Optimizer,
-    scheduler,
-    epoch_completed: int,
-    global_step: int,
-    best_metric: float,
-    history: list[dict[str, Any]],
-    run_config: dict[str, Any],
-    micro_steps_completed: int = 0,
-    running_loss: float = 0.0,
-    running_acc: float = 0.0,
-) -> None:
-    payload = {
-        "schema_version": 1,
-        "epoch_completed": int(epoch_completed),
-        "micro_steps_completed": int(micro_steps_completed),
-        "running_loss": float(running_loss),
-        "running_acc": float(running_acc),
-        "global_step": int(global_step),
-        "best_metric": float(best_metric),
-        "history": history,
-        "optimizer_state_dict": optimizer.state_dict(),
-        "scheduler_state_dict": scheduler.state_dict(),
-        "run_config": run_config,
-        "rng": _capture_rng_state(),
-    }
-    torch.save(payload, checkpoint_dir / TRAINING_STATE_FILE)
-    (checkpoint_dir / "progress.json").write_text(
-        json.dumps(
-            {
-                "global_step": global_step,
-                "epoch_completed": epoch_completed,
-                "micro_steps_completed": micro_steps_completed,
-                "state_written": True,
-            }
-        )
-    )
 
 
 def main() -> None:

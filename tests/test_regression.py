@@ -18,7 +18,7 @@ from tripmind.planner import GreedyConstraintPlanner, _to_min
 from tripmind.realtime import DashScopeRealtimeProvider, CachingRealtimeProvider, RealtimeProvider
 from tripmind.service import TripMindService, itinerary_to_markdown
 from tripmind.integrations.openrouteservice import TLSAdapter
-from training.train import PairwiseJsonlDataset, iter_sampled
+from training.dataset import PairwiseJsonlDataset, iter_sampled
 
 
 class MatrixOnly(MapProvider):
