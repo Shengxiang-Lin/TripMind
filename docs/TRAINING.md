@@ -24,7 +24,7 @@ Follow [Data](DATA.md#download-and-prepare-data) to download the GenUP data, pre
 | Minimum selection improvement | 0.002 |
 | Early stopping | Disabled |
 
-Each selected context produces nineteen positive-negative pairs. The backbone is frozen; LoRA and the scoring head are trained. Gradient checkpointing is enabled and cuDNN scaled-dot-product attention is disabled for the verified training runtime. Training and validation display tqdm progress.
+Each selected context produces nineteen positive-negative pairs. Training and validation use deterministic per-source quotas (`--max-train-contexts-per-source` and `--max-validation-contexts-per-source`); set the quota at or above the available rows to use all contexts from that source. The backbone is frozen; LoRA and the scoring head are trained. Gradient checkpointing is enabled and cuDNN scaled-dot-product attention is disabled for the verified training runtime. Training and validation display tqdm progress.
 
 ### Train a single model
 

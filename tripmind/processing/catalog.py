@@ -7,14 +7,14 @@ from pathlib import Path
 from dataclasses import asdict
 import pandas as pd
 from tripmind.models import POI
-from tripmind.planner import _to_min
+from tripmind.time_utils import parse_clock_minutes
 from .common import CATEGORY_TAGS, CITY_NAMES, canonical_city, city_registry, normalized, coordinate_distance, stable_id, write_json
 
 TABLES = ("attractions", "restaurants", "accommodations", "trains", "flights", "poi", "subway_stations")
 
 
 def normalized_hours(opening: str, closing: str) -> tuple[str, str, list[str]]:
-    start, end = _to_min(opening), _to_min(closing)
+    start, end = parse_clock_minutes(opening), parse_clock_minutes(closing)
     notes = []
     if start == 1440:
         raise ValueError("opening_at_end_of_day")

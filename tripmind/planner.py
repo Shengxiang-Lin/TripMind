@@ -6,19 +6,10 @@ from typing import List
 
 from .geo import city_center, haversine_km, reach_km
 from .map_provider import MapProvider
+from .time_utils import parse_clock_minutes
 from .models import DayPlan, POI, RankedPOI, RouteLeg, ScheduleItem, UserProfile
 
 logger = logging.getLogger(__name__)
-
-
-def _to_min(hhmm: str) -> int:
-    parts = hhmm.split(":")
-    if len(parts) != 2 or any(len(p) != 2 or not p.isdigit() for p in parts):
-        raise ValueError(f"Invalid time: {hhmm!r}")
-    hour, minute = map(int, parts)
-    if not (0 <= hour <= 24 and 0 <= minute <= 59) or (hour == 24 and minute):
-        raise ValueError(f"Invalid time: {hhmm!r}")
-    return hour * 60 + minute
 
 
 def _blocked(name: str, blocked_names: set[str]) -> bool:
@@ -113,10 +104,10 @@ class GreedyConstraintPlanner:
                         )
                     travel = leg.duration_min if leg else 0
                     arrival = current_min + travel
-                    opening = _to_min(poi.opening_time)
+                    opening = parse_clock_minutes(poi.opening_time)
                     start = max(arrival, opening)
                     end = start + poi.recommended_duration
-                    close = _to_min(poi.closing_time)
+                    close = parse_clock_minutes(poi.closing_time)
 
                     if end > min(close, hard_end):
                         continue

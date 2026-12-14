@@ -142,6 +142,6 @@ TripMind code is released under the [MIT License](LICENSE). Third-party datasets
 
 ## 🙏 Acknowledgments
 
-TripMind builds on [GenUP](https://github.com/w11wo/GenUP), [ChinaTravel](https://huggingface.co/datasets/LAMDA-NeSy/ChinaTravel), [ChinaTravel-Sandbox](https://huggingface.co/datasets/LAMDA-NeSy/ChinaTravel-Sandbox), [Wikivoyage](https://www.wikivoyage.org/), [Qwen](https://github.com/QwenLM/Qwen), [Gradio](https://www.gradio.app/), [Leaflet](https://leafletjs.com/), [OpenStreetMap](https://www.openstreetmap.org/), and [openrouteservice](https://openrouteservice.org/). Third-party resources retain their respective terms.
+TripMind builds on [GenUP](https://github.com/w11wo/GenUP), [ChinaTravel-Sandbox](https://huggingface.co/datasets/LAMDA-NeSy/ChinaTravel-Sandbox), [Wikivoyage](https://www.wikivoyage.org/), [Qwen](https://github.com/QwenLM/Qwen), [Gradio](https://www.gradio.app/), [Leaflet](https://leafletjs.com/), [OpenStreetMap](https://www.openstreetmap.org/), and [openrouteservice](https://openrouteservice.org/). Third-party resources retain their respective terms.
 
 Questions and suggestions are welcome through [GitHub Issues](https://github.com/Shengxiang-Lin/TripMind/issues).

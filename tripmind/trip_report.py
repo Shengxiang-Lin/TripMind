@@ -1,15 +1,14 @@
 """Shared itinerary output for CLI, reports and the Gradio page."""
 from __future__ import annotations
 import html
+from .time_utils import format_clock, format_minutes
+from .models import Itinerary, RealtimeSignal
+from typing import List
 
 LABELS={'tickets':'门票','meals':'餐饮','accommodation':'住宿','intercity':'城际交通','local_transport':'市内交通估算'}
 KINDS={'attraction':'游玩','meal':'用餐','hotel_checkin':'入住','hotel_return':'返回酒店','checkout':'退房',
        'intercity':'城际交通','arrival_buffer':'到达准备','boarding_buffer':'候车/值机','terminal_transfer':'前往车站/机场'}
 MEALS={'breakfast':'早餐','lunch':'午餐','dinner':'晚餐'}
-
-def clock(value):
-    prefix=f'次日+' if value>=1440 else ''
-    return f'{prefix}{value//60%24:02d}:{value%60:02d}'
 
 def joint_markdown(itinerary):
     p=itinerary.profile
@@ -26,7 +25,7 @@ def joint_markdown(itinerary):
             r=event.get('travel_from_previous')
             if r:lines.append(f'  接驳：{r["origin"]} → {r["destination"]}，{r["duration_min"]}分钟 / {r["distance_km"]:.1f}km（{"路网查询" if r["grounded"] else "估算"}，费用估算 CNY {event.get("local_transport_cost",0):.2f}）')
             kind=MEALS.get(event.get('meal'),KINDS.get(event['kind'],event['kind']))
-            lines.append(f'- {clock(event["start_min"])}–{clock(event["end_min"])} **{kind}：{event["name"]}** · CNY {event["cost"]:.2f}')
+            lines.append(f'- {format_clock(event["start_min"], next_day_label=True)}–{format_clock(event["end_min"], next_day_label=True)} **{kind}：{event["name"]}** · CNY {event["cost"]:.2f}')
     lines.extend(['','## 说明',*[f'- {x}' for x in itinerary.warnings]])
     if itinerary.knowledge_sources:
         lines.extend(['','## 知识来源'])
@@ -99,7 +98,7 @@ def joint_html(itinerary, image_for_poi=None):
             parts.extend([
                 f'<div class="tm-timeline-item"><div class="tm-timeline-marker"><span>{symbol}</span></div>',
                 f'<article class="tm-event-card tm-event-{style}" data-tm-map-key="d{day.day}-e{event_index}"><div class="tm-event-body">',
-                f'<div class="tm-event-top"><span class="tm-event-time">{clock(event["start_min"])}–{clock(event["end_min"])}</span><span class="tm-event-kind">{escape(kind)}</span></div>',
+                f'<div class="tm-event-top"><span class="tm-event-time">{format_clock(event["start_min"], next_day_label=True)}–{format_clock(event["end_min"], next_day_label=True)}</span><span class="tm-event-kind">{escape(kind)}</span></div>',
                 f'<h4><strong>{escape(kind)} · {escape(event["name"])}</strong></h4>',
             ])
             if item:
@@ -127,3 +126,115 @@ def joint_html(itinerary, image_for_poi=None):
             seen.add(url)
             parts.append(f'<p class="tm-source-link"><a href="{escape(url)}" target="_blank" rel="noopener noreferrer">{escape(source.get("title", "Wikivoyage"))}</a></p>')
     return "".join(parts) + "</div>"
+
+
+def _signal_markdown(signal: RealtimeSignal) -> str:
+    hard = " · **hard constraint**" if signal.hard_constraint else ""
+    return (
+        f"- **{signal.kind}** · {signal.subject} · "
+        f"{signal.confidence}{hard}: {signal.summary}"
+    )
+
+
+def itinerary_to_markdown(itinerary: Itinerary) -> str:
+    if itinerary.planning_scope == "joint":
+        return joint_markdown(itinerary)
+    lines: List[str] = []
+    p = itinerary.profile
+    location = f"{p.city}, {p.country}" if p.country else p.city
+    lines.append(f"# {location} · {p.days}-Day Personalized Itinerary")
+    lines.append(
+        f"Profile: **{p.travel_group}** · **{p.pace}** · interests: "
+        + ", ".join(p.interests)
+    )
+    lines.append(f"Personalization: **{itinerary.personalization_status}**")
+    if p.travel_history:
+        lines.append(
+            "Preference history: "
+            + ", ".join(p.travel_history[:8])
+            + (" …" if len(p.travel_history) > 8 else "")
+        )
+    if p.start_date:
+        lines.append(f"Start date: **{p.start_date}**")
+    lines.append(
+        f"Budget: {p.currency} {p.budget:.0f} · currently planned ticket cost: "
+        f"{p.currency} {itinerary.total_estimated_cost:.0f}"
+    )
+    lines.append("")
+
+    if itinerary.warnings:
+        lines.append("## Planning notices")
+        lines.extend(f"- {warning}" for warning in itinerary.warnings)
+        lines.append("")
+
+    if itinerary.realtime_signals:
+        lines.append("## Realtime context")
+        lines.extend(_signal_markdown(s) for s in itinerary.realtime_signals)
+        lines.append(
+            "_Realtime web-search signals are planning context, not a substitute "
+            "for official ticket/closure confirmation._"
+        )
+        lines.append("")
+
+    used_grounded_route = False
+    used_estimated_route = False
+    for day in itinerary.days:
+        lines.append(f"## Day {day.day}")
+        if not day.items:
+            lines.append("_No feasible POIs under current constraints._")
+            continue
+        for item in day.items:
+            if item.travel_from_previous:
+                leg = item.travel_from_previous
+                used_grounded_route = used_grounded_route or leg.grounded
+                used_estimated_route = used_estimated_route or not leg.grounded
+                grounding = "grounded" if leg.grounded else "estimated"
+                lines.append(
+                    f"↳ {leg.mode}: **{leg.distance_km:.1f} km**, "
+                    f"about **{leg.duration_min} min** "
+                    f"({grounding}, {leg.source})"
+                )
+            reasons = ", ".join(item.poi.tags[:4])
+            lines.append(
+                f"- **{format_minutes(item.start_min)}–{format_minutes(item.end_min)}** "
+                f"{item.poi.name} · {item.poi.currency} {item.poi.ticket_price:.0f} "
+                f"· preference {item.score:.2f}  \n"
+                f"  {item.poi.description}  \n"
+                f"  _tags: {reasons}_"
+            )
+        lines.append(
+            f"\nDay travel: **{day.travel_distance_km:.1f} km / "
+            f"{day.travel_duration_min} min**"
+        )
+
+    if itinerary.knowledge_sources:
+        lines.append("\n## Static knowledge sources")
+        seen_sources = set()
+        for source in itinerary.knowledge_sources:
+            url = source["source"]
+            if url in seen_sources or not url.startswith("https://"):
+                continue
+            seen_sources.add(url)
+            title = str(source.get("title", "Wikivoyage")).replace("[", "").replace("]", "")
+            lines.append(f"- [{title}]({url}) · {source.get('license', '')}")
+    lines.append("\n---")
+    if used_estimated_route:
+        lines.append(
+            "> Some route legs are local estimates. Configure an ORS key and use "
+            "walking/driving/cycling for road-network-grounded routes."
+        )
+    elif used_grounded_route:
+        lines.append("> Route distances/times are grounded by openrouteservice.")
+    else:
+        lines.append("> No inter-POI route leg was needed for this plan.")
+
+    if itinerary.realtime_status in {"disabled", "failed"}:
+        lines.append(
+            "> Realtime enrichment is currently disabled/unavailable. Configure a "
+            "DashScope key to enable Alibaba Cloud web-search context."
+        )
+    elif itinerary.realtime_status == "ok" and not itinerary.realtime_signals:
+        lines.append(
+            "> Realtime lookup completed; no relevant current signals were returned."
+        )
+    return "\n".join(lines)

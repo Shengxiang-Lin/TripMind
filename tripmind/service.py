@@ -13,7 +13,7 @@ from .data import city_pois, load_pois
 from .map_provider import FallbackMapProvider, LocalMapProvider, MapProvider
 from .models import Itinerary, RealtimeSignal, UserProfile
 from .planner import GreedyConstraintPlanner
-from .rag import LocalKnowledgeRetriever
+from .retrieval import LocalKnowledgeRetriever, load_vector_retriever
 from .realtime import (
     CachingRealtimeProvider,
     DashScopeRealtimeProvider,
@@ -159,7 +159,6 @@ class TripMindService:
 
         self.pois = load_pois(poi_dir)
         if data_cfg.get("knowledge_index"):
-            from .vector_rag import load_vector_retriever
 
             self.rag = load_vector_retriever(
                 str(resolve_project_path(data_cfg["knowledge_index"]))
@@ -315,120 +314,3 @@ class TripMindService:
             intercity=joint.intercity if joint else [],
             planning_scope="joint" if joint else "attractions",
         )
-
-
-def minute_str(value: int) -> str:
-    return f"{value // 60:02d}:{value % 60:02d}"
-
-
-def _signal_markdown(signal: RealtimeSignal) -> str:
-    hard = " · **hard constraint**" if signal.hard_constraint else ""
-    return (
-        f"- **{signal.kind}** · {signal.subject} · "
-        f"{signal.confidence}{hard}: {signal.summary}"
-    )
-
-
-def itinerary_to_markdown(itinerary: Itinerary) -> str:
-    if itinerary.planning_scope == "joint":
-        from .trip_report import joint_markdown
-        return joint_markdown(itinerary)
-    lines: List[str] = []
-    p = itinerary.profile
-    location = f"{p.city}, {p.country}" if p.country else p.city
-    lines.append(f"# {location} · {p.days}-Day Personalized Itinerary")
-    lines.append(
-        f"Profile: **{p.travel_group}** · **{p.pace}** · interests: "
-        + ", ".join(p.interests)
-    )
-    lines.append(f"Personalization: **{itinerary.personalization_status}**")
-    if p.travel_history:
-        lines.append(
-            "Preference history: "
-            + ", ".join(p.travel_history[:8])
-            + (" …" if len(p.travel_history) > 8 else "")
-        )
-    if p.start_date:
-        lines.append(f"Start date: **{p.start_date}**")
-    lines.append(
-        f"Budget: {p.currency} {p.budget:.0f} · currently planned ticket cost: "
-        f"{p.currency} {itinerary.total_estimated_cost:.0f}"
-    )
-    lines.append("")
-
-    if itinerary.warnings:
-        lines.append("## Planning notices")
-        lines.extend(f"- {warning}" for warning in itinerary.warnings)
-        lines.append("")
-
-    if itinerary.realtime_signals:
-        lines.append("## Realtime context")
-        lines.extend(_signal_markdown(s) for s in itinerary.realtime_signals)
-        lines.append(
-            "_Realtime web-search signals are planning context, not a substitute "
-            "for official ticket/closure confirmation._"
-        )
-        lines.append("")
-
-    used_grounded_route = False
-    used_estimated_route = False
-    for day in itinerary.days:
-        lines.append(f"## Day {day.day}")
-        if not day.items:
-            lines.append("_No feasible POIs under current constraints._")
-            continue
-        for item in day.items:
-            if item.travel_from_previous:
-                leg = item.travel_from_previous
-                used_grounded_route = used_grounded_route or leg.grounded
-                used_estimated_route = used_estimated_route or not leg.grounded
-                grounding = "grounded" if leg.grounded else "estimated"
-                lines.append(
-                    f"↳ {leg.mode}: **{leg.distance_km:.1f} km**, "
-                    f"about **{leg.duration_min} min** "
-                    f"({grounding}, {leg.source})"
-                )
-            reasons = ", ".join(item.poi.tags[:4])
-            lines.append(
-                f"- **{minute_str(item.start_min)}–{minute_str(item.end_min)}** "
-                f"{item.poi.name} · {item.poi.currency} {item.poi.ticket_price:.0f} "
-                f"· preference {item.score:.2f}  \n"
-                f"  {item.poi.description}  \n"
-                f"  _tags: {reasons}_"
-            )
-        lines.append(
-            f"\nDay travel: **{day.travel_distance_km:.1f} km / "
-            f"{day.travel_duration_min} min**"
-        )
-
-    if itinerary.knowledge_sources:
-        lines.append("\n## Static knowledge sources")
-        seen_sources = set()
-        for source in itinerary.knowledge_sources:
-            url = source["source"]
-            if url in seen_sources or not url.startswith("https://"):
-                continue
-            seen_sources.add(url)
-            title = str(source.get("title", "Wikivoyage")).replace("[", "").replace("]", "")
-            lines.append(f"- [{title}]({url}) · {source.get('license', '')}")
-    lines.append("\n---")
-    if used_estimated_route:
-        lines.append(
-            "> Some route legs are local estimates. Configure an ORS key and use "
-            "walking/driving/cycling for road-network-grounded routes."
-        )
-    elif used_grounded_route:
-        lines.append("> Route distances/times are grounded by openrouteservice.")
-    else:
-        lines.append("> No inter-POI route leg was needed for this plan.")
-
-    if itinerary.realtime_status in {"disabled", "failed"}:
-        lines.append(
-            "> Realtime enrichment is currently disabled/unavailable. Configure a "
-            "DashScope key to enable Alibaba Cloud web-search context."
-        )
-    elif itinerary.realtime_status == "ok" and not itinerary.realtime_signals:
-        lines.append(
-            "> Realtime lookup completed; no relevant current signals were returned."
-        )
-    return "\n".join(lines)

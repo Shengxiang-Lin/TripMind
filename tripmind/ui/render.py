@@ -4,7 +4,7 @@ from __future__ import annotations
 import html
 
 from tripmind.map_view import wrap_itinerary
-from tripmind.service import minute_str
+from tripmind.time_utils import format_minutes
 from tripmind.ui.images import image_data
 
 PRICE_FOOTNOTE = "门票来自 ChinaTravel-Sandbox 静态快照或演示价覆盖；0 表示免费或未提供，请以景区官方为准。"
@@ -130,7 +130,7 @@ def render_itinerary_cards(itinerary):
             parts.append(
                 '<div class="tm-poi-time">'
                 f'<span class="tm-time-range">'
-                f'{minute_str(item.start_min)} – {minute_str(item.end_min)}'
+                f'{format_minutes(item.start_min)} – {format_minutes(item.end_min)}'
                 '</span>'
                 f'<span class="tm-time-duration">'
                 f'{duration // 60}h {duration % 60:02d}m'
@@ -199,7 +199,7 @@ def summarize_ai_itinerary(itinerary):
         for item in day.items:
             poi = item.poi
             lines.append(
-                f"- {minute_str(item.start_min)}–{minute_str(item.end_min)} "
+                f"- {format_minutes(item.start_min)}–{format_minutes(item.end_min)} "
                 f"{poi.name}（{poi.category}）· {ticket_price_text(poi.ticket_price, poi.currency)}\\* "
                 f"· 偏好 {item.score:.2f}"
             )

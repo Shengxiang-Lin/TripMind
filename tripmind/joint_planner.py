@@ -11,7 +11,8 @@ import math
 from .geo import city_center, haversine_km, reach_km
 from .map_provider import LocalMapProvider
 from .models import DayPlan, ScheduleItem, RouteLeg
-from .planner import _blocked, _to_min
+from .planner import _blocked
+from .time_utils import parse_clock_minutes
 from .travel_catalog import SOURCE
 
 MEALS = [('breakfast',480,600,30),('lunch',690,840,60),('dinner',1050,1230,60)]
@@ -98,8 +99,8 @@ class UnifiedTripPlanner:
         for _, start, end, duration in MEALS:
             available = [
                 x for x in food
-                if _to_min(x.opening_time) + duration <= end
-                and _to_min(x.closing_time) >= start + duration
+                if parse_clock_minutes(x.opening_time) + duration <= end
+                and parse_clock_minutes(x.closing_time) >= start + duration
             ]
             target = min(100, profile.budget * .25 / (profile.party_size * max(1, profile.days) * 3))
             pools = [
@@ -255,10 +256,10 @@ class UnifiedTripPlanner:
                         try:r=leg(previous,v)
                         except ValueError:continue
                         arrival=current+(r.duration_min if r else 0)
-                        begin=max(arrival,_to_min(v.opening_time));end=begin+v.recommended_duration
+                        begin=max(arrival,parse_clock_minutes(v.opening_time));end=begin+v.recommended_duration
                         ticket=v.ticket_price*p.party_size;local=self.fare(r,p)
                         fits,reserve=fits_return(v,end+15)
-                        if end>min(until,_to_min(v.closing_time)) or not fits:continue
+                        if end>min(until,parse_clock_minutes(v.closing_time)) or not fits:continue
                         if total()+ticket+local+remaining_meals*meal_floor+reserve>p.budget:continue
                         utility=candidate.score-min(.3,(r.distance_km if r else 0)/30)
                         feasible.append((utility,candidate,r,begin,end,ticket,local))
@@ -276,10 +277,10 @@ class UnifiedTripPlanner:
                 for v in food:
                     try:r=leg(previous,v)
                     except ValueError:continue
-                    begin=max(current+(r.duration_min if r else 0),window_start,_to_min(v.opening_time))
+                    begin=max(current+(r.duration_min if r else 0),window_start,parse_clock_minutes(v.opening_time))
                     end=begin+duration;local=self.fare(r,p);price=v.ticket_price*p.party_size
                     fits,reserve=fits_return(v,end+10)
-                    if end>min(window_end,_to_min(v.closing_time)) or not fits:continue
+                    if end>min(window_end,parse_clock_minutes(v.closing_time)) or not fits:continue
                     if total()+price+local+(remaining_meals-1)*meal_floor+reserve>p.budget:continue
                     target=min(100,p.budget*.25/(p.party_size*max(1,p.days)*3))
                     utility=abs(v.ticket_price-target)*.5+(r.duration_min if r else 0)*.6+used_restaurants[v.poi_id]*12

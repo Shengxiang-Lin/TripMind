@@ -63,9 +63,6 @@ data:
   knowledge_file: data/knowledge/travel_knowledge.json
   raw_dir: data/raw
   processed_dir: data/processed
-  chinatravel:
-    repo_id: LAMDA-NeSy/ChinaTravel
-    revision: main
   chinatravel_sandbox:
     repo_id: LAMDA-NeSy/ChinaTravel-Sandbox
     revision: main

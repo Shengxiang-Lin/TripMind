@@ -5,7 +5,7 @@ import json, math, sqlite3
 from pathlib import Path
 from .models import POI
 from .processing.common import CITY_NAMES, canonical_city
-from .planner import _to_min
+from tripmind.time_utils import parse_clock_minutes
 
 SOURCE = 'ChinaTravel-Sandbox static snapshot; not a booking/availability quote'
 
@@ -28,7 +28,7 @@ def venue(record, key, category):
     if not math.isfinite(lat + lon) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise ValueError('Invalid venue coordinates')
     opening, closing = record.get('opentime', '00:00'), record.get('endtime', '24:00')
-    if _to_min(closing) <= _to_min(opening):
+    if parse_clock_minutes(closing) <= parse_clock_minutes(opening):
         closing = '24:00'
     return POI(poi_id=key, city=city_of(record['city']), name=record['name'], category=category,
         latitude=lat, longitude=lon, ticket_price=number(record.get('price',0)),
@@ -40,7 +40,7 @@ class TravelCatalog:
     def __init__(self, path):
         self.path = Path(path)
         if not self.path.is_file():
-            raise ValueError('完整规划需要处理后的 catalog.sqlite，请先执行 scripts/build_data.py。')
+            raise ValueError('完整规划需要处理后的 catalog.sqlite，请先执行 python -m scripts.build_data。')
         self.hotels, self.restaurants, self.transports, self.locations = [], [], [], {}
         self.rejected = 0
         with sqlite3.connect(self.path.resolve().as_uri()+'?mode=ro', uri=True) as db:
@@ -65,7 +65,7 @@ class TravelCatalog:
         origin=city_of(row.get('route_origin_city',row['From']))
         destination=city_of(row.get('route_destination_city',row['To']))
         if not origin or not destination or origin==destination:return None
-        start,end=_to_min(row['BeginTime']),_to_min(row['EndTime'])
+        start,end=parse_clock_minutes(row['BeginTime']),parse_clock_minutes(row['EndTime'])
         duration=round(number(row['Duration'],True)*60)
         while end<start:end+=1440
         if end==start and duration>0:end+=1440

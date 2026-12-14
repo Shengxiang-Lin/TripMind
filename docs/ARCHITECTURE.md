@@ -15,7 +15,7 @@ The offline model provides category-level scores; the online system combines tho
 ## Online recommendation
 
 1. `tripmind/service.py` normalizes the request, selects city POIs and excludes user-selected IDs.
-2. `tripmind/vector_rag.py` retrieves up to five city-filtered TF-IDF documents (the bundled demo uses `tripmind/rag.py`).
+2. `tripmind/retrieval.py` retrieves up to five city-filtered knowledge documents, using TF-IDF for production data and lexical matching for the bundled demo.
 3. `tripmind/preference_model.py` scores profile, history and category. Identical prompts are evaluated once. Known history names can map to categories when checkpoint normalization is enabled.
 4. `tripmind/recommender.py` normalizes scores within the candidate pool (z-score then sigmoid, 0.5 for constant scores). Default fusion is 85% learned and 15% heuristic, with an additional age-rule adjustment. The heuristic uses concrete attraction attributes and retrieved knowledge. Scores are relative, not calibrated probabilities.
 5. `tripmind/realtime.py` supplies optional search signals after initial ranking. These adjust scores and can block attractions.

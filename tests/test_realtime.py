@@ -7,7 +7,7 @@ if str(ROOT) not in sys.path:
 
 from tripmind.data import city_pois, load_pois
 from tripmind.models import RealtimeSignal, UserProfile
-from tripmind.rag import LocalKnowledgeRetriever
+from tripmind.retrieval import LocalKnowledgeRetriever
 from tripmind.recommender import HeuristicPersonalizedRanker, RealtimeAdjustmentEngine
 
 
@@ -22,7 +22,7 @@ def main():
     ranked = HeuristicPersonalizedRanker().rank(
         profile,
         pois,
-        LocalKnowledgeRetriever().retrieve(profile),
+        [doc["text"] for doc in LocalKnowledgeRetriever().retrieve_documents(profile)],
     )
     before = {x.poi.name: x.score for x in ranked}
 

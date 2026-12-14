@@ -6,6 +6,7 @@ Directions are optional and bounded; matrix-based legs remain dashed schematics.
 from __future__ import annotations
 
 import html
+from .time_utils import format_clock
 import json
 import math
 from types import SimpleNamespace
@@ -62,10 +63,6 @@ def _geometry(leg):
     return result
 
 
-def _clock(minutes):
-    return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
-
-
 def build_map_payload(itinerary, route_provider=None, max_directions=12):
     days = []
     requested = 0
@@ -113,7 +110,7 @@ def build_map_payload(itinerary, route_provider=None, max_directions=12):
             symbol = str(poi_number) if kind == "attraction" else {"meal": "餐", "hotel": "住", "terminal": "站"}.get(kind, "·")
             markers.append({"key": f"d{day.day}-e{index}", "coords": coords,
                             "name": location["name"], "kind": kind, "symbol": symbol,
-                            "time": f"{_clock(begin)}–{_clock(end)}", "cost": cost, "score": score})
+                            "time": f"{format_clock(begin)}–{format_clock(end)}", "cost": cost, "score": score})
 
         if itinerary.planning_scope == "joint":
             for index, event in enumerate(day.activities, 1):

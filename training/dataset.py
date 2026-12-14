@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import random
-from itertools import islice, zip_longest
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -58,24 +58,10 @@ def source_name(path: Path) -> str:
     return path.stem.rsplit("-", 1)[0]
 
 
-def source_counts(
-    paths: list[Path],
-    limit: int | None,
-    quota: int | None,
-) -> dict[str, int]:
-    counts = {}
-    remaining = limit
-    for path in paths:
-        if quota is not None:
-            count = min(quota, count_lines(path))
-        elif remaining is None:
-            count = count_lines(path)
-        else:
-            with path.open(encoding="utf-8") as stream:
-                count = sum(1 for _ in islice((line for line in stream if line.strip()), remaining))
-            remaining -= count
-        counts[source_name(path)] = count
-    return counts
+def source_counts(paths: list[Path], quota: int) -> dict[str, int]:
+    if quota <= 0:
+        raise ValueError("Per-source quota must be positive")
+    return {source_name(path): min(quota, count_lines(path)) for path in paths}
 
 
 def source_seed(seed: int, path: Path) -> int:
@@ -98,8 +84,7 @@ class PairwiseJsonlDataset(IterableDataset):
         history_char_limit: int,
         seed: int,
         shuffle_buffer: int,
-        max_contexts: int | None,
-        max_contexts_per_source: int | None = None,
+        max_contexts_per_source: int,
         profile_dropout: float = 0.0,
         history_format: str = "sequence",
     ):
@@ -111,9 +96,8 @@ class PairwiseJsonlDataset(IterableDataset):
         self.history_char_limit = history_char_limit
         self.seed = seed
         self.shuffle_buffer = max(1, shuffle_buffer)
-        self.max_contexts = max_contexts
-        if max_contexts is not None and max_contexts_per_source is not None:
-            raise ValueError("Cannot combine global and per-source training limits")
+        if max_contexts_per_source <= 0:
+            raise ValueError("Per-source quota must be positive")
         self.max_contexts_per_source = max_contexts_per_source
         self.epoch = 0
 
@@ -123,10 +107,6 @@ class PairwiseJsonlDataset(IterableDataset):
     def _records(self) -> Iterable[dict[str, Any]]:
         paths = list(self.paths)
         random.Random(self.seed + self.epoch).shuffle(paths)
-        if self.max_contexts_per_source is None:
-            records = (record for path in paths for record in iter_jsonl(path))
-            yield from islice(records, self.max_contexts)
-            return
         samples = [
             iter_sampled(
                 path, self.max_contexts_per_source, source_seed(self.seed + self.epoch, path)
