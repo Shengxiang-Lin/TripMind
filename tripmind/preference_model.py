@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 import shutil
 from pathlib import Path
 from typing import Sequence
@@ -12,6 +11,7 @@ from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
 from .models import POI, UserProfile
+from .scoring import normalize_candidate_scores
 from .preference_prompt import PROMPT_VERSION, build_runtime_prompts
 
 CHECKPOINT_CONFIG = "preference_config.json"
@@ -177,20 +177,6 @@ def load_tokenizer(model_name: str):
     tokenizer.padding_side = "right"
     tokenizer.truncation_side = "left"
     return tokenizer
-
-
-def normalize_candidate_scores(raw_scores: Sequence[float]) -> list[float]:
-    values = [float(x) for x in raw_scores]
-    if not values:
-        return []
-    if len(values) == 1:
-        return [0.5]
-    mean = sum(values) / len(values)
-    variance = sum((x - mean) ** 2 for x in values) / len(values)
-    std = math.sqrt(variance)
-    if std < 1e-8:
-        return [0.5 for _ in values]
-    return [1.0 / (1.0 + math.exp(-(x - mean) / std)) for x in values]
 
 
 class PreferenceScorer:

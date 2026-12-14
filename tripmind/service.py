@@ -93,7 +93,7 @@ def build_personalized_ranker(
         if mode == "learned":
             raise FileNotFoundError(
                 f"Learned preference checkpoint not found: {config_file}. "
-                "Train it with training/train_preference_model.py."
+                "Train it with python -m training.train."
             )
         return (
             HeuristicPersonalizedRanker(),

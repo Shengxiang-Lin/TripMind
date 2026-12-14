@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Iterable, List, Sequence
 
 from .models import POI, RankedPOI, RealtimeSignal, UserProfile
+from .scoring import normalize_candidate_scores
 
 GROUP_HINTS = {
     "couple": {"romantic", "photography", "night_view", "walk", "food"},
@@ -44,20 +44,6 @@ def age_adjustment(profile: UserProfile, poi: POI) -> float:
     if age == "60+":
         adjustment -= {"high": 0.15, "medium": 0.06}.get(poi.intensity, 0.0)
     return adjustment
-
-
-def _normalize_model_scores(raw_scores: Sequence[float]) -> list[float]:
-    values = [float(x) for x in raw_scores]
-    if not values:
-        return []
-    if len(values) == 1:
-        return [0.5]
-    mean = sum(values) / len(values)
-    variance = sum((x - mean) ** 2 for x in values) / len(values)
-    std = math.sqrt(variance)
-    if std < 1e-8:
-        return [0.5 for _ in values]
-    return [1.0 / (1.0 + math.exp(-(x - mean) / std)) for x in values]
 
 
 class HeuristicPersonalizedRanker:
@@ -119,7 +105,7 @@ class LearnedPersonalizedRanker:
         raw_scores = self.scorer.score_pois(profile, candidate_list)
         if len(raw_scores) != len(candidate_list):
             raise RuntimeError("Preference scorer returned the wrong number of scores")
-        learned_scores = _normalize_model_scores(raw_scores)
+        learned_scores = normalize_candidate_scores(raw_scores)
         heuristic_by_id = {}
         if self.heuristic_blend > 0:
             heuristic_by_id = {item.poi.poi_id: item for item in self.heuristic.rank(profile, candidate_list, retrieved_knowledge)}

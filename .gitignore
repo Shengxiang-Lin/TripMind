@@ -9,8 +9,15 @@ venv/
 .env
 configs/config.local.yaml
 
-# Downloaded and generated data
-data/
+# Downloaded and generated data (keep the small bundled demo tracked)
+data/*
+!data/poi/
+data/poi/*
+!data/poi/hangzhou.json
+!data/knowledge/
+data/knowledge/*
+!data/knowledge/travel_knowledge.json
+!data/price_overrides.json
 
 # OS / IDE
 .DS_Store
@@ -27,6 +34,7 @@ logs/
 run/
 
 # Regenerated validation and evaluation outputs
+reports/maintenance/
 reports/checks/
 reports/evaluations/
 
