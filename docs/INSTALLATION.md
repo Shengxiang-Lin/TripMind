@@ -30,4 +30,6 @@ TRIPMIND_REALTIME_PROVIDER=local \
 .venv/bin/python -m scripts.run --device cpu --port 7861
 ```
 
-Choose Hangzhou and disable the full-trip food/lodging/transport option in the UI. Routes are estimates. For complete trips prepare the production bundle using [Data](DATA.md).
+The UI automatically disables full-trip food/lodging/transport planning when only the bundled catalog is available. Routes are estimates. For complete trips prepare the production bundle using [Data](DATA.md).
+
+`data.use_processed` (or `TRIPMIND_USE_PROCESSED`) accepts `auto` (default), `true` (require production data), or `false` (use the configured local catalog). Auto selects the default production bundle when present and falls back to the demo only when its pointer is absent. An explicit custom bundle root or a corrupt bundle is not silently ignored. Destination choices come from the loaded catalog; the bundled UI uses China and CNY, without currency conversion.

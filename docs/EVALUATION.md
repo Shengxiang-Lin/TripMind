@@ -8,7 +8,7 @@ Metrics are **HR@1/3/5/10**, **NDCG@1/3/5/10**, **MRR@5**, and pairwise accuracy
 
 Training validation uses context-macro metrics and conservative positive-last ties for checkpoint selection. Its values therefore have a different aggregation and tie policy from the final report. The validation `sampled_ndcg` field explicitly records its cutoff as twenty; formal report fields always include their cutoff.
 
-Validate a new checkpoint before evaluating its fixed test cohort:
+Validate a new checkpoint before evaluating its fixed test cohort. For a first installation without an existing active checkpoint, omit `--baseline models/preference` in the test command; the result is a standalone evaluation rather than an activation comparison:
 
 ```bash
 .venv/bin/python -m evaluation.evaluate \
