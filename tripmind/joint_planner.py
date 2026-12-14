@@ -29,62 +29,142 @@ class UnifiedTripPlanner:
         self.map, self.catalog = map_provider, catalog
 
     def plan(self, profile, ranked, blocked_pois=None):
-        for key in ['party_size','rooms']:
-            value=getattr(profile,key)
-            if isinstance(value,bool) or not isinstance(value,int) or value<1:
-                raise ValueError('人数和房间数必须为正整数。')
-        if profile.currency!='CNY':raise ValueError('当前完整规划的数据价格为 CNY，请使用人民币预算。')
-        if profile.intercity_mode not in {'auto','train','flight'}:raise ValueError('跨城方式必须为 auto/train/flight。')
-        center=city_center(profile.city,[x.poi for x in ranked])
-        candidates=[x for x in ranked if not _blocked(x.poi.name,blocked_pois or set())]
-        nearby=[x for x in candidates if self.distance(x.poi,center)<=max(12,reach_km(profile.transport_preference))]
-        if nearby:candidates=nearby
+        """Try bounded catalog combinations and return the first feasible trip."""
+        self._validate_profile(profile)
+        center = city_center(profile.city, [x.poi for x in ranked])
+        chosen = self._select_attractions(profile, ranked, blocked_pois, center)
+        food = self._select_restaurants(profile, center)
+        hotels, inbound, outbound = self._select_trip_options(profile, center)
+
+        errors = []
+        for _, hotel, incoming, outgoing in self._rank_combinations(
+            profile, hotels, inbound, outbound
+        ):
+            try:
+                return self._attempt(profile, chosen, food, hotel, incoming, outgoing, center)
+            except ValueError as exc:
+                errors.append(str(exc))
+        reason = errors[0] if errors else "交通和住宿已超过总预算"
+        raise ValueError(
+            "在当前候选、预算和时间范围内未找到完整可行行程："
+            + reason
+            + "。请增加预算、减少人数或调整交通方式。"
+        )
+
+    @staticmethod
+    def _validate_profile(profile):
+        for key in ("party_size", "rooms"):
+            value = getattr(profile, key)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError("人数和房间数必须为正整数。")
+        if profile.currency != "CNY":
+            raise ValueError("当前完整规划的数据价格为 CNY，请使用人民币预算。")
+        if profile.intercity_mode not in {"auto", "train", "flight"}:
+            raise ValueError("跨城方式必须为 auto/train/flight。")
+
+    def _select_attractions(self, profile, ranked, blocked_pois, center):
+        candidates = [
+            x for x in ranked if not _blocked(x.poi.name, blocked_pois or set())
+        ]
+        nearby = [
+            x for x in candidates
+            if self.distance(x.poi, center) <= max(12, reach_km(profile.transport_preference))
+        ]
+        if nearby:
+            candidates = nearby
+
         # Maintain category alternatives without unbounded routing matrices.
-        chosen=candidates[:18];seen={x.poi.poi_id for x in chosen}
+        chosen = candidates[:18]
+        seen = {x.poi.poi_id for x in chosen}
         for x in candidates:
-            if x.poi.poi_id not in seen and x.poi.category not in {a.poi.category for a in chosen}:
-                chosen.append(x);seen.add(x.poi.poi_id)
-            if len(chosen)>=24:break
-        food=[x for x in self.catalog.restaurants if x.city==profile.city and self.distance(x,center)<=15]
-        if not food:raise ValueError('目的地没有可用的带价格餐厅，无法核算完整预算。')
-        selected={}
-        for _,start,end,duration in MEALS:
-            available=[x for x in food if _to_min(x.opening_time)+duration<=end and _to_min(x.closing_time)>=start+duration]
-            target=min(100,profile.budget*.25/(profile.party_size*max(1,profile.days)*3))
-            pools=[sorted(available,key=lambda x:x.ticket_price+self.distance(x,center)*4)[:2],
-                   sorted(available,key=lambda x:abs(x.ticket_price-target)+self.distance(x,center)*2)[:3]]
+            if x.poi.poi_id not in seen and x.poi.category not in {
+                a.poi.category for a in chosen
+            }:
+                chosen.append(x)
+                seen.add(x.poi.poi_id)
+            if len(chosen) >= 24:
+                break
+        return chosen
+
+    def _select_restaurants(self, profile, center):
+        food = [
+            x for x in self.catalog.restaurants
+            if x.city == profile.city and self.distance(x, center) <= 15
+        ]
+        if not food:
+            raise ValueError("目的地没有可用的带价格餐厅，无法核算完整预算。")
+
+        selected = {}
+        for _, start, end, duration in MEALS:
+            available = [
+                x for x in food
+                if _to_min(x.opening_time) + duration <= end
+                and _to_min(x.closing_time) >= start + duration
+            ]
+            target = min(100, profile.budget * .25 / (profile.party_size * max(1, profile.days) * 3))
+            pools = [
+                sorted(available, key=lambda x: x.ticket_price + self.distance(x, center) * 4)[:2],
+                sorted(available, key=lambda x: abs(x.ticket_price - target) + self.distance(x, center) * 2)[:3],
+            ]
             for pool in pools:
-                for x in pool:selected[x.poi_id]=x
-        food=list(selected.values())
-        nights=max(0,profile.days-1)
-        hotels=[None]
+                for x in pool:
+                    selected[x.poi_id] = x
+        return list(selected.values())
+
+    def _select_trip_options(self, profile, center):
+        nights = max(0, profile.days - 1)
+        hotels = [None]
         if nights:
-            hotels=sorted([x for x in self.catalog.hotels if x.city==profile.city and self.distance(x,center)<=12],
-                key=lambda x:x.ticket_price*profile.rooms*nights+self.distance(x,center)*20)[:6]
-            if not hotels:raise ValueError('目的地没有可用的带价格酒店，无法安排住宿。')
-        inbound,outbound=[None],[None]
-        if profile.origin_city and profile.origin_city!=profile.city:
-            inbound=[t for t in self.catalog.options(profile.origin_city,profile.city,profile.intercity_mode)
-                if t['arrival_min']<=17*60 and t['departure_min']>=5*60]
-            inbound=sorted(inbound,key=lambda t:t['cost_per_person']*profile.party_size+max(0,t['arrival_min']-600)*.7)[:6]
+            hotels = sorted(
+                [x for x in self.catalog.hotels
+                 if x.city == profile.city and self.distance(x, center) <= 12],
+                key=lambda x: x.ticket_price * profile.rooms * nights + self.distance(x, center) * 20,
+            )[:6]
+            if not hotels:
+                raise ValueError("目的地没有可用的带价格酒店，无法安排住宿。")
+
+        inbound, outbound = [None], [None]
+        if profile.origin_city and profile.origin_city != profile.city:
+            inbound = [
+                t for t in self.catalog.options(profile.origin_city, profile.city, profile.intercity_mode)
+                if t["arrival_min"] <= 17 * 60 and t["departure_min"] >= 5 * 60
+            ]
+            inbound = sorted(
+                inbound,
+                key=lambda t: t["cost_per_person"] * profile.party_size + max(0, t["arrival_min"] - 600) * .7,
+            )[:6]
             if profile.return_trip:
-                outbound=[t for t in self.catalog.options(profile.city,profile.origin_city,profile.intercity_mode)
-                    if 17*60<=t['departure_min']<=23*60]
-                outbound=sorted(outbound,key=lambda t:t['cost_per_person']*profile.party_size+max(0,1200-t['departure_min'])*.5)[:6]
-            if not inbound or not outbound:raise ValueError('静态交通表中没有满足首末日时间要求的直达班次，请调整城市或交通方式。')
-        combinations=[]
+                outbound = [
+                    t for t in self.catalog.options(profile.city, profile.origin_city, profile.intercity_mode)
+                    if 17 * 60 <= t["departure_min"] <= 23 * 60
+                ]
+                outbound = sorted(
+                    outbound,
+                    key=lambda t: t["cost_per_person"] * profile.party_size + max(0, 1200 - t["departure_min"]) * .5,
+                )[:6]
+            if not inbound or not outbound:
+                raise ValueError("静态交通表中没有满足首末日时间要求的直达班次，请调整城市或交通方式。")
+        return hotels, inbound, outbound
+
+    @staticmethod
+    def _rank_combinations(profile, hotels, inbound, outbound):
+        """Preserve the existing cost/time priority and bounded search."""
+        nights = max(0, profile.days - 1)
+        combinations = []
         for hotel in hotels:
             for incoming in inbound:
                 for outgoing in outbound:
-                    fixed=(hotel.ticket_price*profile.rooms*nights if hotel else 0)+sum(t['cost_per_person']*profile.party_size for t in [incoming,outgoing] if t)
-                    penalty=(max(0,incoming['arrival_min']-600)*.7 if incoming else 0)+(max(0,1200-outgoing['departure_min'])*.5 if outgoing else 0)
-                    if fixed<profile.budget:combinations.append((fixed+penalty,hotel,incoming,outgoing))
-        errors=[]
-        for _,hotel,incoming,outgoing in sorted(combinations,key=lambda x:x[0])[:18]:
-            try:return self._attempt(profile,chosen,food,hotel,incoming,outgoing,center)
-            except ValueError as exc:errors.append(str(exc))
-        reason=errors[0] if errors else '交通和住宿已超过总预算'
-        raise ValueError('在当前候选、预算和时间范围内未找到完整可行行程：'+reason+'。请增加预算、减少人数或调整交通方式。')
+                    fixed = (
+                        (hotel.ticket_price * profile.rooms * nights if hotel else 0)
+                        + sum(t["cost_per_person"] * profile.party_size for t in [incoming, outgoing] if t)
+                    )
+                    penalty = (
+                        (max(0, incoming["arrival_min"] - 600) * .7 if incoming else 0)
+                        + (max(0, 1200 - outgoing["departure_min"]) * .5 if outgoing else 0)
+                    )
+                    if fixed < profile.budget:
+                        combinations.append((fixed + penalty, hotel, incoming, outgoing))
+        return sorted(combinations, key=lambda x: x[0])[:18]
 
     @staticmethod
     def distance(p,center):return haversine_km(p.latitude,p.longitude,*center)
