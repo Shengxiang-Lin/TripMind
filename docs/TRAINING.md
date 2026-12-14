@@ -2,7 +2,7 @@
 
 [← Project overview](../README.md) · [Data](DATA.md) · [Evaluation](EVALUATION.md)
 
-Prepare the frozen cohort and download the public backbone first. Each context expands into nineteen positive-negative pairs; the pairwise loss is `softplus(negative_score - positive_score)`. The backbone remains frozen while LoRA and the scalar head are optimized.
+Follow [Data](DATA.md#download-and-prepare-data) to download the GenUP data, prepare the frozen cohort and download the public backbone first. Each context expands into nineteen positive-negative pairs; the pairwise loss is `softplus(negative_score - positive_score)`. The backbone remains frozen while LoRA and the scalar head are optimized.
 
 ## Maintained configuration
 

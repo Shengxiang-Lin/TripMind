@@ -18,7 +18,7 @@ def owned_process(state):
     try:
         command = (proc / 'cmdline').read_bytes()
         valid = (proc / 'cwd').resolve() == ROOT and b'scripts.run' in command
-        # Adopt the pre-cleanup app only when its executable entry is verified.
+        # Recognize either supported application entrypoint.
         valid = valid or ((proc / 'cwd').resolve() == ROOT and b'app.py' in command.split(b'\0'))
         return bool(valid) and (proc / 'stat').read_text().split()[2] != 'Z'
     except (OSError, IndexError):
@@ -44,23 +44,28 @@ def main():
     args = parser.parse_args()
     ensure_runtime()
     os.chdir(ROOT)
-    if args.device: os.environ["TRIPMIND_PREFERENCE_DEVICE"] = args.device
+    if args.device:
+        os.environ["TRIPMIND_PREFERENCE_DEVICE"] = args.device
     os.environ.setdefault("OMP_NUM_THREADS", "4")
     os.environ.setdefault("MKL_NUM_THREADS", "4")
     pidfile = ROOT / 'run/app.json'
     state = json.loads(pidfile.read_text()) if pidfile.exists() else {}
     running = owned_process(state)
     if args.status:
-        print(json.dumps(dict(running=running, **state), ensure_ascii=False)); return
+        print(json.dumps(dict(running=running, **state), ensure_ascii=False))
+        return
     if args.stop:
         if running:
             os.kill(state['pid'], signal.SIGTERM)
             for _ in range(80):
-                if not owned_process(state): break
+                if not owned_process(state):
+                    break
                 time.sleep(.25)
-            else: raise SystemExit('Process is still stopping; inspect logs/app.log')
+            else:
+                raise SystemExit('Process is still stopping; inspect logs/app.log')
         pidfile.unlink(missing_ok=True)
-        print('App stopped' if running else 'App is not running'); return
+        print('App stopped' if running else 'App is not running')
+        return
     if running and state.get("pid") != os.getpid():
         raise SystemExit(f"App already running: PID {state['pid']}, port {state['port']}")
     if args.background:
@@ -72,16 +77,21 @@ def main():
                 cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         pidfile.write_text(json.dumps(dict(pid=process.pid, port=args.port)))
         import requests
-        session = requests.Session(); session.trust_env = False
+        session = requests.Session()
+        session.trust_env = False
         for _ in range(120):
-            if process.poll() is not None: raise SystemExit('App exited; inspect logs/app.log')
+            if process.poll() is not None:
+                raise SystemExit('App exited; inspect logs/app.log')
             try:
                 if session.get(f'http://127.0.0.1:{args.port}/config', timeout=1).ok:
-                    print(f'App ready: PID {process.pid}, http://127.0.0.1:{args.port}'); return
-            except requests.RequestException: pass
+                    print(f'App ready: PID {process.pid}, http://127.0.0.1:{args.port}')
+                    return
+            except requests.RequestException:
+                pass
             time.sleep(.5)
         raise SystemExit('Startup pending; inspect logs/app.log')
     os.environ.setdefault('GRADIO_ANALYTICS_ENABLED', 'False')
     launch_app(args.port)
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    main()

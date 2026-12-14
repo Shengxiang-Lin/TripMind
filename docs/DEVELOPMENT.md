@@ -5,7 +5,6 @@
 Run from the repository root using the configured Python 3.11 environment.
 
 ```bash
-.venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python -m compileall -q tripmind training evaluation scripts app.py
 ```
@@ -14,7 +13,7 @@ Format changed Python files with `python -m black <files>`. Settings are in `pyp
 
 Use focused PRs; include verification commands, preserve source provenance and avoid changes to frozen cohorts or published results without a reproducibility justification. Do not commit credentials, generated datasets, weights or reports. Keep operational instructions under `docs/`.
 
-The repository currently has no project-wide license file. Third-party resources retain their own terms.
+Project code and original documentation are distributed under the [MIT License](../LICENSE). Third-party datasets, model weights and images retain their own terms.
 
 ## Continuous integration
 

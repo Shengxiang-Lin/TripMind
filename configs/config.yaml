@@ -57,7 +57,7 @@ training:
     checkpoint_every_steps: 250
     disable_cudnn_sdp: true
 data:
-  use_processed: true
+  use_processed: auto
   bundle_root: data/processed/production
   poi_dir: data/poi
   knowledge_file: data/knowledge/travel_knowledge.json

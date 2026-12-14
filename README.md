@@ -11,6 +11,8 @@ Learn what travelers prefer. Plan what is feasible.
   <img src="https://img.shields.io/badge/Model-Qwen2.5--0.5B-615CED" alt="Qwen2.5-0.5B">
   <img src="https://img.shields.io/badge/Training-LoRA%20%2B%20BPR-347A72" alt="LoRA + BPR">
   <img src="https://img.shields.io/badge/UI-Gradio%20%2B%20Leaflet-EF8B32" alt="Gradio + Leaflet">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"></a>
+  <a href="https://github.com/Shengxiang-Lin/TripMind/actions/workflows/ci.yml"><img src="https://github.com/Shengxiang-Lin/TripMind/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 </div>
@@ -65,14 +67,14 @@ bash scripts/setup.sh
 
 The default setup targets CUDA 12.8. For CPU-only machines, run `TRIPMIND_TORCH_VARIANT=cpu bash scripts/setup.sh` instead. See [Installation & Configuration](docs/INSTALLATION.md) for optional API keys.
 
-### 2. Prepare travel data
+### 2. Prepare travel data (optional for the demo)
 
 ```bash
 .venv/bin/python -m scripts.download_data --source core --languages zh en
 .venv/bin/python -m scripts.build_data --languages zh en
 ```
 
-Already have a validated processed bundle? Skip this step. For a lightweight Hangzhou demo without dataset downloads, see [Bundled demo](docs/INSTALLATION.md#bundled-demo).
+Skip this step for the bundled Hangzhou attraction-only demo, or if you already have a validated production bundle. The UI automatically selects an appropriate planning mode. See [Bundled demo](docs/INSTALLATION.md#bundled-demo) for explicit offline settings.
 
 ### 3. Start the application
 
@@ -132,6 +134,10 @@ TripMind/
 | [Experimental Results](docs/RESULTS.md) | Maintained results and interpretation |
 | [Deployment](docs/DEPLOYMENT.md) | Local/remote launch, maps and activation |
 | [Development](docs/DEVELOPMENT.md) | Tests and contribution guidelines |
+
+## License
+
+TripMind code is released under the [MIT License](LICENSE). Third-party datasets, model weights and images retain their original licenses and attribution requirements; see [Data](docs/DATA.md).
 
 ## 🙏 Acknowledgments
 

@@ -14,7 +14,7 @@ from tripmind.config import PROJECT_ROOT
 
 def load_poi_image_map():
     try:
-        payload = json.loads((PROJECT_ROOT / "data/processed/images/poi_image_map.json").read_text(encoding="utf-8"))
+        payload = json.loads((PROJECT_ROOT / "assets/poi_image_map.json").read_text(encoding="utf-8"))
         metadata = payload["images"]
         if not isinstance(metadata, dict):
             raise ValueError("Invalid image mapping")
@@ -47,6 +47,8 @@ def find_poi_image(poi):
 
     # 第二优先级：通过人工核对的名称匹配
     poi_name = getattr(poi, "name", "")
+    if getattr(poi, "city", "") != "杭州":
+        return None
     target_name = POI_IMAGE_ALIASES.get(poi_name)
 
     if not target_name:
@@ -60,6 +62,16 @@ def find_poi_image(poi):
             return image_id
 
     return None
+
+def resolve_image_path(image_id):
+    """Resolve only project-owned attraction image paths."""
+    relative = Path(POI_IMAGE_PATHS[image_id])
+    asset_root = (PROJECT_ROOT / "assets/poi_images").resolve()
+    path = (PROJECT_ROOT / relative).resolve()
+    if relative.is_absolute() or not path.is_relative_to(asset_root):
+        raise ValueError("Image path must stay inside assets/poi_images")
+    return path
+
 
 def itinerary_images(itinerary):
     gallery, credits, notices, seen = [], [], [], set()
@@ -80,14 +92,7 @@ def itinerary_images(itinerary):
             seen.add(image_id)
 
             try:
-                relative_path = Path(POI_IMAGE_PATHS[image_id])
-                local_path = (PROJECT_ROOT / relative_path).resolve()
-
-                if (
-                    relative_path.is_absolute()
-                    or not local_path.is_relative_to(PROJECT_ROOT)
-                ):
-                    raise ValueError("Image path must stay inside the project")
+                local_path = resolve_image_path(image_id)
 
                 with Image.open(local_path) as source:
                     picture = source.convert("RGB")
@@ -140,17 +145,9 @@ def image_data(poi):
     """Load a matched local POI image and return an embedded data URL."""
     try:
         image_id = find_poi_image(poi)
-        relative = POI_IMAGE_PATHS.get(image_id) if image_id else None
-        if not relative:
+        if not image_id:
             return ""
-
-        relative_path = Path(relative)
-        if relative_path.is_absolute():
-            return ""
-
-        local_path = (PROJECT_ROOT / relative_path).resolve()
-        if not local_path.is_relative_to(PROJECT_ROOT):
-            return ""
+        local_path = resolve_image_path(image_id)
 
         with Image.open(local_path) as source:
             picture = source.convert("RGB")

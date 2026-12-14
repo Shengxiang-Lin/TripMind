@@ -29,3 +29,6 @@ peft==0.18.1
 
 # Experiment report figures
 matplotlib==3.11.2
+
+# Code formatting and development
+black==25.1.0
