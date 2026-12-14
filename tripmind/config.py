@@ -134,14 +134,6 @@ def get_config() -> dict[str, Any]:
     return config
 
 
-def config_value(dotted: str, default: Any = None) -> Any:
-    return _get_path(get_config(), dotted, default)
-
-
 def resolve_project_path(value: str | Path) -> Path:
     path = Path(value).expanduser()
     return path if path.is_absolute() else PROJECT_ROOT / path
-
-
-def clear_config_cache() -> None:
-    get_config.cache_clear()

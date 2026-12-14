@@ -93,7 +93,6 @@ class DashScopeRealtimeProvider(RealtimeProvider):
         )
         self.strategy = str(dashscope.get("search_strategy", "turbo"))
         self.last_errors: list[str] = []
-        self.usage_history: list[dict] = []
 
     @staticmethod
     def _extract_json(text: str) -> dict:
@@ -142,7 +141,6 @@ Rules:
             force_search=True,
             search_strategy=self.strategy,
         )
-        self.usage_history.append(dict(getattr(self.llm, "last_usage", {})))
         payload = self._extract_json(text)
         if not isinstance(payload.get("signals", []), list):
             raise ValueError("Realtime signals must be a JSON list")
