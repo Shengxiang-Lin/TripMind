@@ -26,11 +26,11 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 6371.0 * 2 * asin(sqrt(min(1.0, arc)))
 
 
-
 def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Catalogue distance in metres; preserve historical rounding order."""
     lat1, lat2 = radians(a[0]), radians(b[0])
-    dl = radians(b[1]-a[1])
-    h = sin((lat2-lat1)/2)**2 + cos(lat1)*cos(lat2)*sin(dl/2)**2
+    dl = radians(b[1] - a[1])
+    h = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dl / 2) ** 2
     return 6371000 * 2 * asin(min(1, sqrt(h)))
 
 
