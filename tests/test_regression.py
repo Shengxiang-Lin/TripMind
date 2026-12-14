@@ -14,7 +14,8 @@ from tripmind.data import load_pois
 from tripmind.geo import within_reach
 from tripmind.models import POI, UserProfile, RankedPOI, RouteMatrix
 from tripmind.map_provider import MapProvider, LocalMapProvider
-from tripmind.planner import GreedyConstraintPlanner, _to_min
+from tripmind.planner import GreedyConstraintPlanner
+from tripmind.time_utils import parse_clock_minutes, format_clock, format_minutes
 from tripmind.realtime import DashScopeRealtimeProvider, CachingRealtimeProvider, RealtimeProvider
 from tripmind.service import TripMindService, itinerary_to_markdown
 from tripmind.integrations.openrouteservice import TLSAdapter
@@ -95,10 +96,13 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(sources[:3], sources[3:])
 
     def test_end_of_day_and_bad_times(self):
-        self.assertEqual(_to_min("24:00"), 1440)
+        self.assertEqual(parse_clock_minutes("24:00"), 1440)
+        self.assertEqual(format_minutes(1440), "24:00")
+        self.assertEqual(format_clock(1500), "01:00")
+        self.assertEqual(format_clock(1500, next_day_label=True), "次日+01:00")
         for value in ["24:01", "25:00", "09:60", "9:00"]:
             with self.assertRaises(ValueError):
-                _to_min(value)
+                parse_clock_minutes(value)
 
     def test_matrix_once_and_unreachable_pair(self):
         pois = [replace(p, ticket_price=0, recommended_duration=30, opening_time="00:00", closing_time="24:00") for p in load_pois()[:3]]

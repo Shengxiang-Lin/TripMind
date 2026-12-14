@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 from scipy import sparse
 from tripmind.data import load_pois
-from tripmind.planner import _to_min
+from tripmind.time_utils import parse_clock_minutes
 
 
 def validate_bundle(folder: Path) -> dict:
@@ -15,7 +15,7 @@ def validate_bundle(folder: Path) -> dict:
     for p in pois:
         assert math.isfinite(p.ticket_price) and p.ticket_price>=0
         assert -90<=p.latitude<=90 and -180<=p.longitude<=180
-        assert 0<=_to_min(p.opening_time)<_to_min(p.closing_time)<=1440
+        assert 0<=parse_clock_minutes(p.opening_time)<parse_clock_minutes(p.closing_time)<=1440
         assert p.recommended_duration>0 and p.source and p.source_metadata.get("license")
     db=sqlite3.connect(folder/"knowledge/documents.sqlite")
     try:
