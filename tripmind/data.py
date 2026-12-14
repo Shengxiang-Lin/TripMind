@@ -18,8 +18,7 @@ PRICE_NAME_ALIASES = {
 def load_pois(path: str | Path | None = None) -> List[POI]:
     """Load one POI JSON file or every JSON file under data/poi.
 
-    This keeps the v0.1 Hangzhou file working while making the data layer ready
-    for multiple cities and countries.
+    Accepts both the bundled Hangzhou demo and validated multi-city catalogs.
     """
     target = Path(path) if path else PROJECT_ROOT / "data" / "poi"
     files = [target] if target.is_file() else sorted(target.rglob("*.json"))

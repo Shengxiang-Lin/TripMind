@@ -18,7 +18,7 @@ from tripmind.planner import GreedyConstraintPlanner, _to_min
 from tripmind.realtime import DashScopeRealtimeProvider, CachingRealtimeProvider, RealtimeProvider
 from tripmind.service import TripMindService, itinerary_to_markdown
 from tripmind.integrations.openrouteservice import TLSAdapter
-from training.train import PairwiseJsonlDataset, iter_sampled
+from training.dataset import PairwiseJsonlDataset, iter_sampled
 
 
 class MatrixOnly(MapProvider):
@@ -48,6 +48,18 @@ class UnavailableRealtime(RealtimeProvider):
 
 
 class RegressionTests(unittest.TestCase):
+    def demo_service(self, realtime_provider):
+        # These offline tests must not depend on a server's active bundle,
+        # checkpoint, local configuration, or provider credentials.
+        return TripMindService(
+            map_provider=LocalMapProvider(),
+            realtime_provider=realtime_provider,
+            config={
+                "data": {"use_processed": False},
+                "providers": {"preference": "heuristic"},
+            },
+        )
+
     def sampling_fixture(self):
         path = ROOT / f".sampling-test-{uuid4().hex}"
         path.mkdir()
@@ -125,7 +137,7 @@ class RegressionTests(unittest.TestCase):
     def test_failed_lookup_is_visible_and_not_cached(self):
         inner = UnavailableRealtime()
         cache = CachingRealtimeProvider(inner)
-        service = TripMindService(map_provider=LocalMapProvider(), realtime_provider=cache)
+        service = self.demo_service(cache)
         profile = UserProfile(city="杭州", days=1)
         first = service.plan(profile)
         service.plan(profile)
@@ -153,7 +165,7 @@ class RegressionTests(unittest.TestCase):
 
     def test_invalid_inputs_fail_before_external_lookups(self):
         inner = UnavailableRealtime()
-        service = TripMindService(map_provider=LocalMapProvider(), realtime_provider=inner)
+        service = self.demo_service(inner)
         profile = UserProfile(city="杭州", days=1)
         for invalid in [replace(profile, days=0), replace(profile, budget=float("nan")),
                         replace(profile, currency="USD"), replace(profile, start_date="2026-13-42")]:

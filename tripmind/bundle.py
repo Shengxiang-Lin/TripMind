@@ -13,7 +13,7 @@ def resolve_runtime_data(data: dict) -> dict:
     root=resolve_project_path(data.get("bundle_root","data/processed/production")).resolve()
     pointer_path=root/"current.json"
     if not pointer_path.is_file():
-        raise FileNotFoundError("Processed data is enabled but no bundle is active. Run python scripts/build_data.py, or set data.use_processed=false for the demo.")
+        raise FileNotFoundError("Processed data is enabled but no bundle is active. Run python -m scripts.build_data, or set data.use_processed=false for the demo.")
     pointer=json.loads(pointer_path.read_text(encoding="utf-8"))
     run=(root/pointer["path"]).resolve()
     if not run.is_relative_to(root/"runs") or run.name!=pointer["build_id"]:

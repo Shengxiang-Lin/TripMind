@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python syntax
+        run: python -m compileall -q app.py tripmind training evaluation scripts tests
+      - name: Shell syntax
+        run: bash -n scripts/setup.sh
+
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TRIPMIND_TORCH_VARIANT: cpu
+      GRADIO_ANALYTICS_ENABLED: "False"
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install CPU runtime
+        run: bash scripts/setup.sh
+      - name: Regression tests
+        run: .venv/bin/python -m unittest discover -s tests -v

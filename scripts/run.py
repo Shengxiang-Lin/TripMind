@@ -25,6 +25,14 @@ def owned_process(state):
         return False
 
 
+def launch_app(port):
+    """Use the same styling, JavaScript and head configuration as app.py."""
+    import app
+
+    print('Personalization:', app.service.personalization_status, flush=True)
+    return app.launch_demo(server_name='127.0.0.1', server_port=port, share=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
@@ -74,10 +82,6 @@ def main():
             time.sleep(.5)
         raise SystemExit('Startup pending; inspect logs/app.log')
     os.environ.setdefault('GRADIO_ANALYTICS_ENABLED', 'False')
-    import gradio as gr
-    import app
-    print('Personalization:', app.service.personalization_status, flush=True)
-    app.demo.launch(server_name='127.0.0.1', server_port=args.port, share=False,
-        theme=gr.themes.Base(), css_paths=[ROOT / 'styles/tripmind.css'])
+    launch_app(args.port)
 
 if __name__ == '__main__': main()
