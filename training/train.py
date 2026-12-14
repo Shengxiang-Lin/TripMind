@@ -88,8 +88,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--shuffle-buffer", type=int, default=256)
     parser.add_argument("--num-workers", type=int, default=0)
-    parser.add_argument("--max-train-contexts", type=int, default=None)
-    parser.add_argument("--max-validation-contexts", type=int, default=3000)
     parser.add_argument("--max-train-contexts-per-source", type=int, default=None)
     parser.add_argument("--max-validation-contexts-per-source", type=int, default=None)
     parser.add_argument("--checkpoint-every-steps", type=int, default=None)
@@ -115,7 +113,7 @@ def main() -> None:
     ]:
         if getattr(args, option) is None:
             setattr(args, option, pref.get(option, fallback))
-    if args.max_train_contexts_per_source is None and args.max_train_contexts is None:
+    if args.max_train_contexts_per_source is None:
         args.max_train_contexts_per_source = pref.get("max_train_contexts_per_source", 384)
     if args.max_validation_contexts_per_source is None:
         args.max_validation_contexts_per_source = pref.get(
@@ -137,21 +135,9 @@ def main() -> None:
     )
     train_quota = args.max_train_contexts_per_source
     validation_quota = args.max_validation_contexts_per_source
-    if args.max_train_contexts is not None and train_quota is not None:
-        raise ValueError(
-            "--max-train-contexts and --max-train-contexts-per-source are mutually exclusive"
-        )
     for quota in (train_quota, validation_quota):
-        if quota is not None and quota <= 0:
-            raise ValueError("Per-source quotas must be positive")
-    for split, quota in (("train", train_quota), ("validation", validation_quota)):
-        if quota is None:
-            print(
-                f"Warning: {split} uses legacy file-order sampling; a global cap can exclude sources.",
-                file=sys.stderr,
-            )
-    cfg = get_config()
-    pref = cfg.get("training", {}).get("preference", {})
+        if not isinstance(quota, int) or quota <= 0:
+            raise ValueError("Per-source quotas must be positive integers")
 
     seed = int(args.seed if args.seed is not None else pref.get("seed", 42))
     random.seed(seed)
@@ -234,9 +220,9 @@ def main() -> None:
     first_epoch_paths = list(train_paths)
     random.Random(seed).shuffle(first_epoch_paths)
     sources = {
-        "train_sources": source_counts(first_epoch_paths, args.max_train_contexts, train_quota),
+        "train_sources": source_counts(first_epoch_paths, train_quota),
         "validation_sources": source_counts(
-            validation_paths, args.max_validation_contexts, validation_quota
+            validation_paths, validation_quota
         ),
     }
     train_contexts = sum(sources["train_sources"].values())
@@ -367,7 +353,6 @@ def main() -> None:
         history_char_limit=history_char_limit,
         seed=seed,
         shuffle_buffer=args.shuffle_buffer,
-        max_contexts=args.max_train_contexts,
         max_contexts_per_source=train_quota,
         profile_dropout=args.profile_dropout,
         history_format=history_format,
@@ -544,7 +529,6 @@ def main() -> None:
             device=device,
             max_length=max_length,
             history_char_limit=history_char_limit,
-            max_contexts=args.max_validation_contexts,
             max_contexts_per_source=validation_quota,
             seed=seed,
             history_format=history_format,
@@ -557,7 +541,6 @@ def main() -> None:
                 device=device,
                 max_length=max_length,
                 history_char_limit=history_char_limit,
-                max_contexts=args.max_validation_contexts,
                 max_contexts_per_source=validation_quota,
                 seed=seed,
                 no_history=True,

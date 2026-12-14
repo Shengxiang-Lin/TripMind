@@ -89,7 +89,7 @@ class RegressionTests(unittest.TestCase):
             paths.append(path)
         dataset = PairwiseJsonlDataset(
             paths, history_dropout=0.0, history_char_limit=100, seed=42,
-            shuffle_buffer=2, max_contexts=None, max_contexts_per_source=2,
+            shuffle_buffer=2, max_contexts_per_source=2,
         )
         sources = [row["source"] for row in dataset._records()]
         self.assertEqual(Counter(sources), {"ca": 2, "nyc": 2, "tky": 2})

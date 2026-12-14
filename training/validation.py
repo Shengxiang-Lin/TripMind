@@ -6,13 +6,12 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from itertools import islice
 from pathlib import Path
 from typing import Any
 
 import torch
 
-from training.dataset import iter_jsonl, iter_sampled, source_name, source_seed
+from training.dataset import iter_sampled, source_name, source_seed
 from tripmind.preference_model import PreferenceScoringModel
 from tripmind.preference_prompt import build_record_prompt
 
@@ -26,24 +25,18 @@ def evaluate(
     device: torch.device,
     max_length: int,
     history_char_limit: int,
-    max_contexts: int | None,
-    max_contexts_per_source: int | None = None,
+    max_contexts_per_source: int,
     seed: int = 42,
     no_history: bool = False,
     history_format: str = "sequence",
 ) -> dict[str, Any]:
     model.eval()
-    remaining = max_contexts
     overall = Counter()
     per_source = {}
 
     for path in paths:
         counts = Counter()
-        records = (
-            islice(iter_jsonl(path), remaining)
-            if max_contexts_per_source is None
-            else iter_sampled(path, max_contexts_per_source, source_seed(seed, path))
-        )
+        records = iter_sampled(path, max_contexts_per_source, source_seed(seed, path))
         for record in records:
             candidates = [record["positive_candidate"], *record["negative_candidates"]]
             prompts = [
@@ -75,8 +68,6 @@ def evaluate(
             counts["ndcg"] += 1.0 / math.log2(rank + 1)
             counts["rank"] += rank
             counts["contexts"] += 1
-        if max_contexts_per_source is None and remaining is not None:
-            remaining -= counts["contexts"]
         overall.update(counts)
         per_source[source_name(path)] = validation_metrics(counts)
 
