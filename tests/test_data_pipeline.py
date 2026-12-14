@@ -97,7 +97,7 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue((run / "knowledge/tfidf.npz").is_file())
             manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(
-                manifest["code"]["tripmind/geo.py"],
+                manifest["code"][str(Path("tripmind/geo.py"))],
                 sha256(ROOT / "tripmind/geo.py"),
             )
             self.assertFalse((run / "queries").exists())
