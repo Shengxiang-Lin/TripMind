@@ -5,6 +5,7 @@ from typing import Iterable, List, Sequence
 
 from .models import POI, RankedPOI, RealtimeSignal, UserProfile
 from .scoring import normalize_candidate_scores
+from .text import matches_place_name, name_key
 
 GROUP_HINTS = {
     "couple": {"romantic", "photography", "night_view", "walk", "food"},
@@ -128,15 +129,6 @@ class LearnedPersonalizedRanker:
 
 class RealtimeAdjustmentEngine:
     @staticmethod
-    def _normalize(text: str) -> str:
-        return "".join(text.casefold().split())
-
-    @classmethod
-    def _matches_poi(cls, subject: str, poi_name: str) -> bool:
-        a, b = cls._normalize(subject), cls._normalize(poi_name)
-        return bool(a and b and (a == b or a in b or b in a))
-
-    @staticmethod
     def _is_indoor(poi: POI) -> bool:
         if poi.indoor is not None:
             return poi.indoor
@@ -149,14 +141,14 @@ class RealtimeAdjustmentEngine:
 
     def apply(self, profile: UserProfile, ranked: List[RankedPOI], signals: List[RealtimeSignal]) -> List[RankedPOI]:
         adjusted: List[RankedPOI] = []
-        city_key = self._normalize(profile.city)
+        city_key = name_key(profile.city)
         for item in ranked:
             delta = 0.0
             reasons = list(item.reasons)
             for signal in signals:
-                subject_key = self._normalize(signal.subject)
-                poi_match = self._matches_poi(signal.subject, item.poi.name)
-                city_scope = subject_key in {city_key, self._normalize(profile.country)}
+                subject_key = name_key(signal.subject)
+                poi_match = matches_place_name(signal.subject, item.poi.name)
+                city_scope = subject_key in {city_key, name_key(profile.country)}
                 if poi_match:
                     if signal.effect == "avoid":
                         delta -= 1.0 if signal.hard_constraint else 0.30

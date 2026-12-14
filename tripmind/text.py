@@ -40,3 +40,18 @@ def profile_query(profile) -> str:
         *[INTEREST_HINTS.get(x, x) for x in profile.interests],
         *profile.special_preferences,
     ])
+
+
+def name_key(text: str) -> str:
+    """Case-insensitive place-name key that ignores whitespace."""
+    return "".join(text.casefold().split())
+
+
+def matches_place_name(first: str, second: str) -> bool:
+    """Match nonempty names by equality or containment for realtime signals."""
+    a, b = name_key(first), name_key(second)
+    return bool(a and b and (a == b or a in b or b in a))
+
+
+def is_blocked_place(name: str, blocked_names: set[str]) -> bool:
+    return any(matches_place_name(name, blocked) for blocked in blocked_names)

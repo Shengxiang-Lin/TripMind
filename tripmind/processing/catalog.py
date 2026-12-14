@@ -7,8 +7,9 @@ from pathlib import Path
 from dataclasses import asdict
 import pandas as pd
 from tripmind.models import POI
+from tripmind.geo import haversine_m
 from tripmind.time_utils import parse_clock_minutes
-from .common import CATEGORY_TAGS, CITY_NAMES, canonical_city, city_registry, normalized, coordinate_distance, stable_id, write_json
+from .common import CATEGORY_TAGS, CITY_NAMES, canonical_city, city_registry, normalized, stable_id, write_json
 
 TABLES = ("attractions", "restaurants", "accommodations", "trains", "flights", "poi", "subway_stations")
 
@@ -85,7 +86,7 @@ def build_catalog(raw: Path, out: Path, cities: list[str] | None = None) -> dict
             rejected.append({"reason":reason,"row":row})
             continue
         key = (poi.city, normalized(poi.name))
-        duplicate = next((p for p in groups[key] if coordinate_distance(
+        duplicate = next((p for p in groups[key] if haversine_m(
             (p.latitude,p.longitude),(poi.latitude,poi.longitude)) <= 100), None)
         if duplicate:
             duplicate.aliases = sorted(set(duplicate.aliases+poi.aliases))

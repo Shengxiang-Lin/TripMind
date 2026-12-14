@@ -42,8 +42,6 @@ class DashScopeLLM:
             timeout=float(dashscope.get("timeout_seconds", 45)),
             max_retries=int(dashscope.get("max_retries", 0)),
         )
-        self.last_usage: dict[str, Any] = {}
-        self.call_count = 0
 
     def chat(
         self,
@@ -72,7 +70,5 @@ class DashScopeLLM:
         if body:
             kwargs["extra_body"] = body
 
-        self.call_count += 1
         response = self.client.chat.completions.create(**kwargs)
-        self.last_usage = response.usage.model_dump() if response.usage else {}
         return response.choices[0].message.content or ""

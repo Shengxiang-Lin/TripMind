@@ -33,3 +33,7 @@ The offline model provides category-level scores; the online system combines tho
 ## Reproducibility
 
 `scripts/build_data.py` builds versioned, validated travel bundles with a manifest and atomic pointer. `configs/preference_split.json` fixes ranking context identities and expected shard hashes. See [Data](DATA.md), [Training](TRAINING.md), [Evaluation](EVALUATION.md).
+
+## Shared utilities
+
+Geographic distances and reach estimates are defined in `tripmind/geo.py`, with explicit metre and kilometre units. Realtime name matching is shared by ranking and both planners via `tripmind/text.py`. Clock parsing and display use `tripmind/time_utils.py`.

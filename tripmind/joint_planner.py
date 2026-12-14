@@ -11,7 +11,7 @@ import math
 from .geo import city_center, haversine_km, reach_km
 from .map_provider import LocalMapProvider
 from .models import DayPlan, ScheduleItem, RouteLeg
-from .planner import _blocked
+from .text import is_blocked_place
 from .time_utils import parse_clock_minutes
 from .travel_catalog import SOURCE
 
@@ -65,7 +65,7 @@ class UnifiedTripPlanner:
 
     def _select_attractions(self, profile, ranked, blocked_pois, center):
         candidates = [
-            x for x in ranked if not _blocked(x.poi.name, blocked_pois or set())
+            x for x in ranked if not is_blocked_place(x.poi.name, blocked_pois or set())
         ]
         nearby = [
             x for x in candidates

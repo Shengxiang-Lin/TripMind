@@ -1,4 +1,4 @@
-"""City-center reach estimates for itinerary candidate selection."""
+"""Geographic distances and city-center reach estimates."""
 
 from math import asin, cos, radians, sin, sqrt
 from statistics import median
@@ -24,6 +24,14 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     lat1, lon1, lat2, lon2 = map(radians, (lat1, lon1, lat2, lon2))
     arc = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2) ** 2
     return 6371.0 * 2 * asin(sqrt(min(1.0, arc)))
+
+
+def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Catalogue distance in metres; preserve historical rounding order."""
+    lat1, lat2 = radians(a[0]), radians(b[0])
+    dl = radians(b[1] - a[1])
+    h = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dl / 2) ** 2
+    return 6371000 * 2 * asin(min(1, sqrt(h)))
 
 
 def _city_key(city: str) -> str:

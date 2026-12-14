@@ -40,7 +40,14 @@ class PipelineTests(unittest.TestCase):
         import pandas as pd
         with tempfile.TemporaryDirectory() as temp:
             raw=Path(temp)/"raw"; out=Path(temp)/"out"
-            source=[row(id=1),row(id=2,lat=30.20001),row(id=3,lat=31.2),row(id=4,lat=float("nan"))]
+            # Approximately 99 m and 101 m from the first row: exercise both sides
+            # of the historical 100 m deduplication threshold.
+            source = [
+                row(id=1),
+                row(id=2, lat=30.20089),
+                row(id=3, lat=30.20091),
+                row(id=4, lat=float("nan")),
+            ]
             for language in ["zh","en"]:
                 folder=raw/"chinatravel-sandbox/data"/language; folder.mkdir(parents=True)
                 values=[{**r,"city":"Hangzhou","name":f"Museum {r['id']}"} for r in source] if language=="en" else source
@@ -54,6 +61,7 @@ class PipelineTests(unittest.TestCase):
             pois=json.loads((out/"poi/hangzhou.json").read_text(encoding="utf-8"))
             self.assertEqual(set(pois[0]["aliases"]),{"Museum 1","Museum 2"})
             self.assertEqual(len(pois[0]["source_metadata"]["source_rows"]),2)
+            self.assertEqual(pois[1]["aliases"], ["Museum 3"])
             rejected=json.loads((out/"quarantine_pois.jsonl").read_text(encoding="utf-8"))
             self.assertEqual(rejected["reason"],"nonfinite_numeric")
 
@@ -87,6 +95,11 @@ class PipelineTests(unittest.TestCase):
             run = Path(active["poi_dir"]).parent
             self.assertTrue((run / "catalog.sqlite").is_file())
             self.assertTrue((run / "knowledge/tfidf.npz").is_file())
+            manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                manifest["code"][str(Path("tripmind/geo.py"))],
+                sha256(ROOT / "tripmind/geo.py"),
+            )
             self.assertFalse((run / "queries").exists())
             self.assertFalse((raw / "chinatravel").exists())
             self.assertNotIn("queries", json.loads((run / "quality_report.json").read_text()))

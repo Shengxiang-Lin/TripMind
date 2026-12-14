@@ -1,7 +1,6 @@
 from __future__ import annotations
 import hashlib
 import json
-import math
 import os
 import unicodedata
 from functools import lru_cache
@@ -75,10 +74,3 @@ def atomic_json(path: Path, data: object) -> None:
     temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     write_json(temp, data)
     os.replace(temp, path)
-
-
-def coordinate_distance(a: tuple[float, float], b: tuple[float, float]) -> float:
-    lat1, lat2 = math.radians(a[0]), math.radians(b[0])
-    dl = math.radians(b[1]-a[1])
-    h = math.sin((lat2-lat1)/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(dl/2)**2
-    return 6371000 * 2 * math.asin(min(1, math.sqrt(h)))
