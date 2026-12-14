@@ -13,7 +13,7 @@ from tripmind.processing.common import canonical_city,stable_id,write_json,sha25
 from tripmind.processing.catalog import normalize_attraction,normalized_hours,build_catalog
 from tripmind.processing.knowledge import clean_wikitext,text_chunks,page_documents
 from tripmind.processing.index import build_index
-from tripmind.vector_rag import VectorKnowledgeRetriever
+from tripmind.retrieval import VectorKnowledgeRetriever
 from tripmind.bundle import resolve_runtime_data
 from tripmind.processing.cache import reuse_knowledge,CRITICAL_CODE
 
@@ -131,7 +131,7 @@ class PipelineTests(unittest.TestCase):
             retriever=VectorKnowledgeRetriever(folder)
             results=retriever.retrieve_documents(UserProfile(city="杭州",interests=["photography","culture"]),5)
             self.assertEqual([d["doc_id"] for d in results],["a"])
-            self.assertEqual(retriever.retrieve(UserProfile(city="Tokyo")),[])
+            self.assertEqual(retriever.retrieve_documents(UserProfile(city="Tokyo")),[])
 
     def test_bundle_rejects_path_escape_and_changed_artifact(self):
         with tempfile.TemporaryDirectory() as temp:

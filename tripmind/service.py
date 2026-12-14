@@ -13,7 +13,7 @@ from .data import city_pois, load_pois
 from .map_provider import FallbackMapProvider, LocalMapProvider, MapProvider
 from .models import Itinerary, RealtimeSignal, UserProfile
 from .planner import GreedyConstraintPlanner
-from .rag import LocalKnowledgeRetriever
+from .retrieval import LocalKnowledgeRetriever, load_vector_retriever
 from .realtime import (
     CachingRealtimeProvider,
     DashScopeRealtimeProvider,
@@ -159,7 +159,6 @@ class TripMindService:
 
         self.pois = load_pois(poi_dir)
         if data_cfg.get("knowledge_index"):
-            from .vector_rag import load_vector_retriever
 
             self.rag = load_vector_retriever(
                 str(resolve_project_path(data_cfg["knowledge_index"]))
