@@ -76,6 +76,8 @@ These smoke-test weights are not experimental results.
 
 ## Artifacts
 
+The following paths are relative to `models/`, which is created locally by the download and training commands.
+
 | Location | Contents |
 |---|---|
 | `base/qwen2.5-0.5b-instruct/` | Public pretrained backbone; download with `python -m scripts.download_model` |

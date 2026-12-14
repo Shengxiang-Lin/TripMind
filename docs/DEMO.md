@@ -41,6 +41,8 @@ The exclusion panel lets users select unwanted attractions and request a new pla
 
 ![Attraction gallery with source and attribution](picture/attraction-gallery.png)
 
+See [Image Credits](IMAGE_CREDITS.md) for individual photograph licenses and sources.
+
 ## Text itinerary
 
 <details>

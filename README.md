@@ -129,6 +129,7 @@ TripMind/
 | [Interactive Demo](docs/DEMO.md) | Actual screenshots, daily schedules, maps and POI controls |
 | [Architecture](docs/ARCHITECTURE.md) | Preference model, retrieval, ranking and planning |
 | [Data](docs/DATA.md) | Datasets, preprocessing and frozen splits |
+| [Image Credits](docs/IMAGE_CREDITS.md) | Photograph sources and individual licenses |
 | [Training](docs/TRAINING.md) | LoRA training, ablations and recovery |
 | [Evaluation](docs/EVALUATION.md) | Metrics, reports and functional validation |
 | [Experimental Results](docs/RESULTS.md) | Maintained results and interpretation |
@@ -137,7 +138,7 @@ TripMind/
 
 ## License
 
-TripMind code is released under the [MIT License](LICENSE). Third-party datasets, model weights and images retain their original licenses and attribution requirements; see [Data](docs/DATA.md).
+TripMind code is released under the [MIT License](LICENSE). Third-party datasets, model weights and images retain their original licenses and attribution requirements; see [Data](docs/DATA.md) and [Image Credits](docs/IMAGE_CREDITS.md).
 
 ## 🙏 Acknowledgments
 

@@ -33,7 +33,7 @@ With the full trained model fixed, removing history at inference gives NDCG@5 0.
 
 Matching cached predictions reproduce all metrics and figures without model inference. A fresh output directory requires inference on the requested device. The generated English report is `reports/current/REPORT.md`; six PNG/PDF figures are under `reports/current/figures/`, and the aggregate report bundle is `reports/tripmind-report.zip`.
 
-The source cohort specification is `configs/preference_split.json`. Published run manifests are preserved under `models/runs/current/<group>/provenance/`. The directory cleanup changes metadata and paths; all nine full-input data shard hashes match the original published training shards. Cached scores are preserved and checked against the corresponding model, configuration, dataset, and context order.
+The source cohort specification is `configs/preference_split.json`. Published run manifests are preserved under `models/runs/current/<group>/provenance/`. All nine full-input data shard hashes match the original training shards. Cached scores are preserved and checked against the corresponding model, configuration, dataset, and context order.
 
 ## Scope and limitations
 
@@ -41,6 +41,3 @@ These results use one training seed and a previously inspected fixed cohort. The
 
 Negatives are unobserved alternatives sampled across categories, not explicit negative feedback. Category-ranking performance in a sampled pool is not full-catalog POI retrieval performance. The scorer cannot distinguish POIs represented by the same category. The reported ranking metrics do not measure hotel selection, restaurant selection, transport feasibility, or itinerary satisfaction. Bootstrap intervals across users do not estimate training-seed variability.
 
-## Historical maintenance verification
-
-The December 2, 2026 maintenance record reported 54 unit tests, 11 CLI checks, successful data/model/history/trip/UI checks, identical intra-epoch resumed weights, and rejection of a changed resume learning rate. These are historical checks rather than new verification. The original maintenance record remains in Git history; current local outputs belong under `reports/checks/`.
