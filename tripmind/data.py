@@ -4,10 +4,10 @@ import json
 from pathlib import Path
 from typing import Iterable, List
 
+from .config import PROJECT_ROOT
 from .models import POI
 from .processing.common import normalized
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PRICE_OVERRIDES = PROJECT_ROOT / "data" / "price_overrides.json"
 PRICE_NAME_ALIASES = {
     "苏州": {"虎丘山风景名胜区": "虎丘"},

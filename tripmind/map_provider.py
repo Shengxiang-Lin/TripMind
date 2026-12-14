@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import math
 from abc import ABC, abstractmethod
 from typing import Sequence
 
+from .geo import haversine_km
 from .models import POI, RouteLeg, RouteMatrix
 
 
@@ -62,21 +62,11 @@ class LocalMapProvider(MapProvider):
         "cycling": 1.20,
     }
 
-    @staticmethod
-    def _haversine(a: POI, b: POI) -> float:
-        r = 6371.0
-        lat1, lon1 = math.radians(a.latitude), math.radians(a.longitude)
-        lat2, lon2 = math.radians(b.latitude), math.radians(b.longitude)
-        dlat, dlon = lat2 - lat1, lon2 - lon1
-        h = (
-            math.sin(dlat / 2) ** 2
-            + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
-        )
-        return 2 * r * math.asin(math.sqrt(h))
-
     def route(self, origin: POI, destination: POI, mode: str = "walking") -> RouteLeg:
         mode = mode if mode in self.SPEED_KMH else "walking"
-        distance = self._haversine(origin, destination) * self.DETOUR[mode]
+        distance = haversine_km(
+            origin.latitude, origin.longitude, destination.latitude, destination.longitude
+        ) * self.DETOUR[mode]
         duration = max(
             5,
             round(

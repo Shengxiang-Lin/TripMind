@@ -51,9 +51,6 @@ def render_itinerary_cards(itinerary):
     def safe(value):
         return html.escape(str(value or ""))
 
-    def time_text(value):
-        return f"{value // 60:02d}:{value % 60:02d}"
-
     location = f"{p.city}, {p.country}" if p.country else p.city
 
     parts = [
@@ -133,7 +130,7 @@ def render_itinerary_cards(itinerary):
             parts.append(
                 '<div class="tm-poi-time">'
                 f'<span class="tm-time-range">'
-                f'{time_text(item.start_min)} – {time_text(item.end_min)}'
+                f'{minute_str(item.start_min)} – {minute_str(item.end_min)}'
                 '</span>'
                 f'<span class="tm-time-duration">'
                 f'{duration // 60}h {duration % 60:02d}m'
