@@ -28,8 +28,7 @@ data/knowledge/*
 work/
 
 # Local runtime, model weights and service state
-models/*
-!models/README.md
+models/
 logs/
 run/
 

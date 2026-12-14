@@ -38,6 +38,8 @@ The fixed cohort contains 4,500 training, 900 validation, and 2,103 test context
 - GenUP: [NYC](https://huggingface.co/datasets/w11wo/FourSquare-NYC-POI), [Tokyo](https://huggingface.co/datasets/w11wo/FourSquare-TKY-POI), [California](https://huggingface.co/datasets/w11wo/Gowalla-CA-POI).
 - [Wikivoyage dumps](https://dumps.wikimedia.org/).
 
-Static POI images and their attribution manifest are tracked under `assets/poi_images/` and `assets/poi_image_map.json`, independently of generated `data/processed/` bundles.
-
 GenUP profiles are behavior-derived, not independently verified demographics. Follow original dataset/model/image terms; preserve source attribution. Static catalog prices and schedules do not represent live availability.
+
+## Image assets
+
+Static POI images and their [attribution manifest](../assets/poi_image_map.json) are tracked under `assets/`, independently of generated `data/processed/` bundles. See [Image Credits](IMAGE_CREDITS.md) for the collection, individual licenses, source links and maintenance requirements.
