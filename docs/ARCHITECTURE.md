@@ -4,6 +4,10 @@
 
 TripMind separates learned preference estimation from deterministic itinerary feasibility.
 
+![TripMind architecture: offline preference learning and online constraint planning](picture/architecture.png)
+
+The offline model provides category-level scores; the online system combines those scores with POI attributes, knowledge retrieval and dynamic context before planning. See [Interactive Demo](DEMO.md) for the actual interface.
+
 ## Offline preference learning
 
 `training/prepare_data.py` builds source-user-disjoint contexts from GenUP: one observed next-POI category and nineteen distinct negative category texts. `training/train.py` trains rank-8 LoRA and a scalar head over the last valid-token representation of Qwen2.5-0.5B-Instruct with pairwise logistic loss. Profile/history dropout supports missing user information.

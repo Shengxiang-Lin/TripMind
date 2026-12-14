@@ -13,10 +13,23 @@ Learn what travelers prefer. Plan what is feasible.
   <img src="https://img.shields.io/badge/UI-Gradio%20%2B%20Leaflet-EF8B32" alt="Gradio + Leaflet">
 </p>
 
+[Demo](#-demo) · [Architecture](#-architecture) · [Quick Start](#-quick-start) · [Results](#-results) · [Documentation](#-documentation)
 
 </div>
 
 TripMind is a personalized travel recommendation and itinerary-planning project. It combines a lightweight preference model, retrieval-grounded travel knowledge, optional external tools and deterministic constraint planning to turn travel requests into interactive day-by-day itineraries.
+
+## 🖥️ Demo
+
+<div align="center">
+  <img src="docs/picture/itinerary-map.png" alt="TripMind itinerary overview with cost breakdown and interactive Leaflet map" width="95%">
+  <br>
+  <sub>Actual TripMind interface — a two-day Shanghai–Hangzhou trip.</sub>
+</div>
+
+Configure your travel preferences, explore daily itineraries on the map, and exclude unwanted POIs to replan. The captured demonstration uses the heuristic fallback; learned-model results are reported separately below.
+
+**[View the full interactive demo →](docs/DEMO.md)**
 
 ## ✨ Key Features
 
@@ -28,30 +41,13 @@ TripMind is a personalized travel recommendation and itinerary-planning project.
 
 ## 🏗️ Architecture
 
-```mermaid
-flowchart TB
-    subgraph Offline["Offline preference learning"]
-      G["GenUP profiles & visit history"] --> P["20-candidate contexts"] --> M["Qwen + LoRA + scalar head"]
-    end
-    subgraph Online["Online recommendation & planning"]
-      U["Travel request & user profile"] --> C["City POI candidates"]
-      U --> R["Hybrid preference ranking"]
-      C --> R
-      K["Wikivoyage TF-IDF retrieval"] --> R
-      R --> D["Realtime score / access adjustment"]
-      D --> J["Constraint planner"]
-      T["Food, lodging & transport catalog"] --> J
-      O["ORS / local route estimates"] --> J
-      U --> J
-      J --> V["Gradio + Leaflet itinerary"]
-      V -. "Exclude POIs / replan" .-> C
-    end
-    M --> R
-    classDef learned fill:#e8eff9,stroke:#7795b6,color:#213d59
-    classDef planning fill:#e8f3ef,stroke:#79a99a,color:#214b41
-    class G,P,M,R learned
-    class D,J,V planning
-```
+<div align="center">
+  <img src="docs/picture/architecture.png" alt="TripMind offline preference learning and online constraint planning architecture" width="100%">
+</div>
+
+**Offline:** GenUP behavior data → cross-category pairwise supervision → Qwen with LoRA and a scalar scoring head.
+
+**Online:** city-specific POI retrieval → hybrid preference ranking → realtime adjustment → joint itinerary planning → interactive presentation.
 
 The learned scorer operates on **POI categories**, not individual attractions. The planner handles feasibility separately. Food, hotel and intercity prices come from source snapshots rather than live availability or booking APIs. See [Architecture](docs/ARCHITECTURE.md) for details.
 
@@ -122,6 +118,7 @@ TripMind/
 ├── models/         # Local backbone and checkpoints
 ├── reports/        # Generated experiment artifacts
 └── docs/           # User and developer documentation
+    └── picture/    # Architecture and demo figures
 ```
 
 ## 📚 Documentation
@@ -129,6 +126,7 @@ TripMind/
 | Guide | Description |
 |---|---|
 | [Installation & Configuration](docs/INSTALLATION.md) | Dependencies, credentials and demo mode |
+| [Interactive Demo](docs/DEMO.md) | Actual screenshots, daily schedules, maps and POI controls |
 | [Architecture](docs/ARCHITECTURE.md) | Preference model, retrieval, ranking and planning |
 | [Data](docs/DATA.md) | Datasets, preprocessing and frozen splits |
 | [Training](docs/TRAINING.md) | LoRA training, ablations and recovery |
