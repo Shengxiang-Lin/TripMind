@@ -70,7 +70,7 @@ conda activate tripmind
 bash scripts/setup.sh
 ```
 
-See [Installation & Configuration](docs/INSTALLATION.md) for environment setup and optional API keys.
+The default setup targets CUDA 12.8. For CPU-only machines, run `TRIPMIND_TORCH_VARIANT=cpu bash scripts/setup.sh` instead. See [Installation & Configuration](docs/INSTALLATION.md) for optional API keys.
 
 ### 2. Prepare travel data
 
