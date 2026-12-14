@@ -80,7 +80,6 @@ def parse_args() -> argparse.Namespace:
             "core",
             "genup",
             "preferences",
-            "chinatravel",
             "chinatravel-sandbox",
             "wikivoyage",
             "genup-nyc",
@@ -89,7 +88,7 @@ def parse_args() -> argparse.Namespace:
         ],
         default="all",
         help=(
-            "'core' = ChinaTravel + Sandbox + Wikivoyage; "
+            "'core' = ChinaTravel-Sandbox + Wikivoyage; "
             "'genup'/'preferences' = GenUP NYC/Tokyo/California. "
         ),
     )
@@ -104,7 +103,7 @@ def main() -> None:
     raw_dir = resolve_project_path(cfg["data"].get("raw_dir", "data/raw"))
     raw_dir.mkdir(parents=True, exist_ok=True)
 
-    core = {"chinatravel", "chinatravel-sandbox", "wikivoyage"}
+    core = {"chinatravel-sandbox", "wikivoyage"}
     genup = {"genup-nyc", "genup-tky", "genup-ca"}
     if args.source == "all":
         sources = core | genup
@@ -115,9 +114,6 @@ def main() -> None:
     else:
         sources = {args.source}
 
-    if "chinatravel" in sources:
-        item = cfg["data"]["chinatravel"]
-        _download_hf(item["repo_id"], item.get("revision", "main"), raw_dir / "chinatravel")
     if "chinatravel-sandbox" in sources:
         item = cfg["data"]["chinatravel_sandbox"]
         _download_hf(item["repo_id"], item.get("revision", "main"), raw_dir / "chinatravel-sandbox")

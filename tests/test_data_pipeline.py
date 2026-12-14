@@ -1,4 +1,4 @@
-"""Small offline fixtures for normalization, leakage, Wiki parsing and retrieval."""
+"""Small offline fixtures for catalog normalization, Wiki parsing and retrieval."""
 from pathlib import Path
 import sys
 ROOT=Path(__file__).resolve().parents[1]
@@ -11,7 +11,6 @@ import xml.etree.ElementTree as ET
 from tripmind.models import UserProfile
 from tripmind.processing.common import canonical_city,stable_id,write_json,sha256
 from tripmind.processing.catalog import normalize_attraction,normalized_hours,build_catalog
-from tripmind.processing.queries import normalize_query,assign_splits,parse_programs,query_family,build_queries
 from tripmind.processing.knowledge import clean_wikitext,text_chunks,page_documents
 from tripmind.processing.index import build_index
 from tripmind.vector_rag import VectorKnowledgeRetriever
@@ -66,44 +65,6 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((opening,closing),("18:00","24:00"))
         self.assertIn("overnight_evening_window",notes)
         with self.assertRaises(ValueError): normalized_hours("09:00","09:00")
-
-    def test_programs_are_data_not_executable(self):
-        self.assertEqual(parse_programs('["result=True"]'),["result=True"])
-        with self.assertRaises((ValueError,SyntaxError)):
-            parse_programs("__import__('os').getcwd()")
-        q=normalize_query({"uid":"p0e123","nature_language":"test","preference_py":"maximize attraction_count"},"preference0_base50.csv")
-        self.assertEqual(q["preference_programs"],["maximize attraction_count"])
-        self.assertEqual(q["family_key"],"e123")
-
-    def test_related_queries_and_holdouts_cannot_leak(self):
-        rows=[
-            normalize_query({"uid":"e123","nature_language":"base"},"easy.csv"),
-            normalize_query({"uid":"p1e123","nature_language":"preference"},"preference1_base50.csv"),
-            normalize_query({"uid":"newid","nature_language":"base"},"human1000.csv"),
-            normalize_query({"uid":"123","nature_language":"source seed"},"easy.csv"),
-            normalize_query({"uid":"phase2_extended_123_00001","nature_language":"A"},"phase2/part-00000.csv"),
-            normalize_query({"uid":"phase2_extended_123_00002","nature_language":"B"},"phase2/competition_test.csv"),
-        ]
-        assign_splits(rows,42)
-        self.assertTrue(all(r["split"]=="test" for r in rows))
-        before=[r["split_group"] for r in rows]; assign_splits(list(reversed(rows)),42)
-        self.assertEqual(before,[r["split_group"] for r in rows])
-
-    def test_duplicate_request_files_keep_holdout_provenance(self):
-        import csv
-        with tempfile.TemporaryDirectory() as temp:
-            raw=Path(temp)/"raw"; folder=raw/"chinatravel"; folder.mkdir(parents=True)
-            out=Path(temp)/"out"; out.mkdir()
-            for name in ["easy.csv","preference_base50.csv","competition_test.csv"]:
-                with (folder/name).open("w",newline="",encoding="utf-8") as f:
-                    writer=csv.DictWriter(f,fieldnames=["uid","nature_language"])
-                    writer.writeheader(); writer.writerow(dict(uid="e123",nature_language="same request"))
-            summary=build_queries(raw,out)
-            self.assertEqual(summary["records"],1)
-            self.assertEqual(summary["exact_duplicates"],2)
-            result=json.loads((out/"queries/test.jsonl").read_text(encoding="utf-8"))
-            self.assertEqual(len(result["source_files"]),3)
-            self.assertEqual(result["split_reason"],"official_holdout_family")
 
     def test_incremental_index_reuse_requires_matching_hashes(self):
         with tempfile.TemporaryDirectory() as temp:
