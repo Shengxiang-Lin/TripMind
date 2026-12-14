@@ -43,7 +43,7 @@ def main():
     if not files or any(not p.is_file() for p in files): raise FileNotFoundError("Required raw input is missing; download datasets first")
     print("[1/5] Hashing raw inputs",flush=True)
     inputs={str(p.relative_to(raw)):{"sha256":sha256(p),"bytes":p.stat().st_size} for p in files}
-    code_files=sorted((ROOT/"tripmind/processing").glob("*.py"))+[ROOT/"tripmind/text.py",ROOT/"tripmind/models.py",ROOT/"tripmind/time_utils.py",Path(__file__).resolve()]
+    code_files=sorted((ROOT/"tripmind/processing").glob("*.py"))+[ROOT/"tripmind/text.py",ROOT/"tripmind/models.py",ROOT/"tripmind/time_utils.py",ROOT/"tripmind/geo.py",Path(__file__).resolve()]
     code={str(p.relative_to(ROOT)):sha256(p) for p in code_files}
     settings={"cities":cities,"languages":sorted(set(args.languages)),"chunk_size":args.chunk_size,"overlap":args.overlap}
     from importlib.metadata import version
