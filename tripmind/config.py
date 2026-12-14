@@ -82,7 +82,18 @@ def _set_path(config: dict[str, Any], dotted: str, value: str) -> None:
             current[part] = node
         current = node
     old = current.get(parts[-1])
-    current[parts[-1]] = _coerce(value, old)
+    if dotted == "data.use_processed":
+        mode = value.strip().lower()
+        if mode == "auto":
+            current[parts[-1]] = "auto"
+        elif mode in {"1", "true", "yes", "on"}:
+            current[parts[-1]] = True
+        elif mode in {"0", "false", "no", "off"}:
+            current[parts[-1]] = False
+        else:
+            raise ValueError("TRIPMIND_USE_PROCESSED must be auto, true, or false")
+    else:
+        current[parts[-1]] = _coerce(value, old)
 
 
 @lru_cache(maxsize=1)

@@ -1,17 +1,9 @@
 from __future__ import annotations
-from pathlib import Path
 import html
 import os
 import logging
 
-PROJECT_ROOT = Path(__file__).resolve().parent
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
-
-# 没有已激活的处理数据包时，自动使用项目自带的演示数据。
-# 必须在导入并初始化 TripMindService 之前设置，避免启动阶段报错。
-_active_bundle = PROJECT_ROOT / "data" / "processed" / "production" / "current.json"
-if not _active_bundle.is_file():
-    os.environ["TRIPMIND_USE_PROCESSED"] = "false"
 
 from tripmind.runtime import ensure_runtime
 if __name__ == '__main__':

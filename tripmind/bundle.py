@@ -7,13 +7,27 @@ from .processing.common import sha256
 
 
 def resolve_runtime_data(data: dict) -> dict:
-    resolved=dict(data)
-    if not data.get("use_processed",False):
+    resolved = dict(data)
+    mode = data.get("use_processed", False)
+    if mode is False:
         return resolved
-    root=resolve_project_path(data.get("bundle_root","data/processed/production")).resolve()
-    pointer_path=root/"current.json"
+    if mode is not True and mode != "auto":
+        raise ValueError("data.use_processed must be auto, true, or false")
+
+    default_root = resolve_project_path("data/processed/production").resolve()
+    root = resolve_project_path(data.get("bundle_root", str(default_root))).resolve()
+    pointer_path = root / "current.json"
     if not pointer_path.is_file():
-        raise FileNotFoundError("Processed data is enabled but no bundle is active. Run python -m scripts.build_data, or set data.use_processed=false for the demo.")
+        # Auto mode permits a fresh clone with no default production data.
+        # Explicit production requests and custom bundle paths must not silently fall back.
+        if mode == "auto" and root == default_root and not pointer_path.exists():
+            resolved["use_processed"] = False
+            return resolved
+        raise FileNotFoundError(
+            f"No active data bundle at {pointer_path}. Run python -m scripts.build_data, "
+            "or set data.use_processed=false for the demo."
+        )
+    resolved["use_processed"] = True
     pointer=json.loads(pointer_path.read_text(encoding="utf-8"))
     run=(root/pointer["path"]).resolve()
     if not run.is_relative_to(root/"runs") or run.name!=pointer["build_id"]:

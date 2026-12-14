@@ -139,6 +139,7 @@ class TripMindService:
         self.config = dict(config or get_config())
         data_cfg = resolve_runtime_data(self.config.get("data", {}))
         self.data_bundle_id = data_cfg.get("bundle_id")
+        self.data_mode = "production" if self.data_bundle_id else "demo"
         aliases_file = data_cfg.get("city_aliases_file")
         self.city_registry = (
             json.loads(resolve_project_path(aliases_file).read_text(encoding="utf-8"))
@@ -203,7 +204,7 @@ class TripMindService:
         profile = replace(profile, city=city, country=country, origin_city=origin)
         if profile.include_essentials:
             if self.joint_planner is None:
-                raise ValueError("完整规划需要已处理的数据包，请执行 scripts/build_data.py。")
+                raise ValueError("完整规划需要已处理的数据包，请执行 python -m scripts.build_data。")
             for value in [profile.party_size, profile.rooms]:
                 if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                     raise ValueError("人数和房间数必须为正整数。")
