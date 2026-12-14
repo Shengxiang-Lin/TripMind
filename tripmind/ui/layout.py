@@ -48,7 +48,7 @@ def build_demo(service, generate, ai_suggest):
                 '<div>TripMind <small>AI TRAVEL STUDIO</small></div></div>'
                 '<div class="tm-nav-links"><span class="tm-nav-active">行程工作台</span>'
                 '<span>个性化旅行推荐</span></div>'
-                '<span class="tm-nav-caption">TRIPMIND / WORKSPACE 2.0</span></header>'
+                '<span class="tm-nav-caption">TRIPMIND / TRAVEL WORKSPACE</span></header>'
             )
             with gr.Row(elem_classes=["tm-main-layout"]):
                 with gr.Column(scale=1, min_width=280, elem_classes=["tm-panel", "tm-form-panel"]):
@@ -80,7 +80,7 @@ def build_demo(service, generate, ai_suggest):
                             rooms = gr.Number(value=1, precision=0, minimum=1, maximum=20, label="每晚房间数", min_width=100)
                         intercity_mode = gr.Dropdown([("自动", "auto"), ("火车", "train"), ("飞机", "flight")], value="train", label="跨城方式")
                         return_trip = gr.Checkbox(value=True, label="安排返回出发城市的班次")
-                        gr.Markdown("预算为全部人数合计；食宿与班次为静态快照，市内交通费为估算，不执行预订。请自行确认入住人数限制。", elem_classes=["tm-helper-text"])
+                        gr.Markdown("完整规划的预算为全部人数合计；仅景点模式按单人门票预算计算。食宿与班次为静态快照，市内交通费为估算，不执行预订。", elem_classes=["tm-helper-text"])
                     with gr.Accordion("更多个性化偏好", open=False, elem_classes=["tm-accordion"]):
                         travel_history = gr.Textbox(value="", lines=3, label="曾经访问 / 喜欢的地点", placeholder="例如：故宫, 苏州博物馆, 西安城墙", elem_classes=["tm-field"])
                         notes = gr.Textbox(value="avoid_crowds,prefer_night_view", lines=2, label="特殊偏好（逗号分隔）", elem_classes=["tm-field"])
