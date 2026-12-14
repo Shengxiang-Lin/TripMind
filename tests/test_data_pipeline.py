@@ -3,10 +3,12 @@ from pathlib import Path
 import sys
 ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
+import bz2
 import json
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 from tripmind.models import UserProfile
 from tripmind.processing.common import canonical_city,stable_id,write_json,sha256
@@ -54,6 +56,40 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(len(pois[0]["source_metadata"]["source_rows"]),2)
             rejected=json.loads((out/"quarantine_pois.jsonl").read_text(encoding="utf-8"))
             self.assertEqual(rejected["reason"],"nonfinite_numeric")
+
+    def test_production_build_needs_no_request_corpus(self):
+        import pandas as pd
+        from scripts.build_data import main as build_production
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            raw, output = root / "raw", root / "production"
+            for language in ("zh", "en"):
+                folder = raw / "chinatravel-sandbox" / "data" / language
+                folder.mkdir(parents=True)
+                pd.DataFrame([row()]).to_parquet(folder / "attractions.parquet")
+                for table in ("restaurants", "accommodations", "trains", "flights", "poi", "subway_stations"):
+                    pd.DataFrame({"city": []}).to_parquet(folder / f"{table}.parquet")
+            wiki = raw / "wikivoyage/en/enwikivoyage-latest-pages-articles.xml.bz2"
+            wiki.parent.mkdir(parents=True)
+            xml = (
+                '<mediawiki xmlns="urn:test"><page><title>Hangzhou</title>'
+                '<ns>0</ns><id>1</id><revision><id>2</id><text>'
+                + "Photography, culture and museums near West Lake. " * 30
+                + "</text></revision></page></mediawiki>"
+            )
+            wiki.write_bytes(bz2.compress(xml.encode("utf-8")))
+            args = ["build_data", "--output", str(output), "--cities", "杭州", "--languages", "en"]
+            with patch("scripts.build_data.get_config", return_value={"data": {"raw_dir": str(raw)}}):
+                with patch.object(sys, "argv", args):
+                    build_production()
+            active = resolve_runtime_data({"use_processed": True, "bundle_root": str(output)})
+            run = Path(active["poi_dir"]).parent
+            self.assertTrue((run / "catalog.sqlite").is_file())
+            self.assertTrue((run / "knowledge/tfidf.npz").is_file())
+            self.assertFalse((run / "queries").exists())
+            self.assertFalse((raw / "chinatravel").exists())
+            self.assertNotIn("queries", json.loads((run / "quality_report.json").read_text()))
 
     def test_invalid_source_values_are_rejected(self):
         for changes in [dict(lat=float("nan")),dict(lon=181),dict(price=-1),dict(recommendmintime=3,recommendmaxtime=1)]:
