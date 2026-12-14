@@ -13,8 +13,6 @@ Learn what travelers prefer. Plan what is feasible.
   <img src="https://img.shields.io/badge/UI-Gradio%20%2B%20Leaflet-EF8B32" alt="Gradio + Leaflet">
 </p>
 
-[Demo](#-demo) · [Architecture](#-architecture) · [Quick Start](#-quick-start) · [Results](#-results) · [Documentation](#-documentation)
-
 </div>
 
 TripMind is a personalized travel recommendation and itinerary-planning project. It combines a lightweight preference model, retrieval-grounded travel knowledge, optional external tools and deterministic constraint planning to turn travel requests into interactive day-by-day itineraries.
