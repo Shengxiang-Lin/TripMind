@@ -13,7 +13,6 @@ Learn what travelers prefer. Plan what is feasible.
   <img src="https://img.shields.io/badge/UI-Gradio%20%2B%20Leaflet-EF8B32" alt="Gradio + Leaflet">
 </p>
 
-[Quick Start](#-quick-start) · [Architecture](#-architecture) · [Documentation](#-documentation) · [Results](docs/RESULTS.md)
 
 </div>
 
